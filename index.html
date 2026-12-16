@@ -10,7 +10,7 @@
             font-family: sans-serif;
             padding: 10px;
             margin: 0;
-            padding-bottom: 70px;
+            padding-bottom: 72px;
             background-color: var(--tg-theme-bg-color, #ffffff);
             color: var(--tg-theme-text-color, #000000);
         }
@@ -29,7 +29,7 @@
         }
         button {
             padding: 8px 12px;
-            font-size: 14px;
+            font-size: 13px;
             border: none;
             border-radius: 8px;
             background-color: var(--tg-theme-button-color, #2481cc);
@@ -40,6 +40,7 @@
         button.up { background-color: #2ea043; color: #fff; }
         button.down { background-color: #da3633; color: #fff; }
         button.gold-btn { background-color: #b8860b; color: #fff; }
+        button.vip-btn { background-color: #8a2be2; color: #fff; }
         button:disabled { opacity: 0.45; cursor: not-allowed; }
         .price { font-weight: bold; font-size: 16px; }
         .badge {
@@ -47,6 +48,14 @@
             padding: 2px 8px;
             border-radius: 10px;
             background: rgba(128,128,128,0.25);
+        }
+        .vip-badge {
+            background: #8a2be2;
+            color: #fff;
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: bold;
         }
         #log {
             font-size: 13px;
@@ -59,6 +68,13 @@
             font-size: 13px;
             color: var(--tg-theme-hint-color, #666);
         }
+        .advisor-hint {
+            font-size: 13px;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: rgba(138,43,226,0.15);
+            margin-top: 6px;
+        }
         .tab-content { display: none; }
         .tab-content.active { display: block; }
         .nav-bar {
@@ -69,18 +85,18 @@
             display: flex;
             background-color: var(--tg-theme-secondary-bg-color, #eaeaea);
             border-top: 1px solid rgba(128,128,128,0.2);
-            padding: 6px 4px;
+            padding: 4px 2px;
             justify-content: space-around;
         }
         .nav-btn {
             flex: 1;
             text-align: center;
-            padding: 8px 4px;
-            font-size: 12px;
+            padding: 7px 2px;
+            font-size: 11px;
             border-radius: 8px;
             background: transparent;
             color: var(--tg-theme-text-color, #000);
-            margin: 0 2px;
+            margin: 0 1px;
         }
         .nav-btn.active {
             background-color: var(--tg-theme-button-color, #2481cc);
@@ -91,7 +107,10 @@
 </head>
 <body>
     <h2>🏰 Теневой Рынок</h2>
-    <p style="margin-top:0;">Глава гильдии: <b id="user-name">гость</b></p>
+    <p style="margin-top:0;">
+        Глава гильдии: <b id="user-name">гость</b>
+        <span id="vip-badge" class="vip-badge" style="display:none;">👑 Советник</span>
+    </p>
 
     <!-- ВКЛАДКА 1: РЫНОК -->
     <div id="tab-market" class="tab-content active">
@@ -143,7 +162,8 @@
             <p style="font-size:13px; margin:6px 0;">
                 Ставка: <b id="bet-display">20</b> золота. Угадайте, куда пойдёт цена руды:
             </p>
-            <div class="row">
+            <div class="advisor-hint" id="advisor-hint">🔒 Подсказка Советника доступна в Лавке</div>
+            <div class="row" style="margin-top:8px;">
                 <button class="up" id="predict-up">📈 Вверх</button>
                 <button class="down" id="predict-down">📉 Вниз</button>
             </div>
@@ -163,7 +183,7 @@
         <div class="card">
             <h3>📜 Контракты гильдии</h3>
             <p style="font-size:13px; color:var(--tg-theme-hint-color, #666);">
-                Выполняйте задания и получайте награды. Когда все 3 контракта закрыты — начните новый цикл.
+                Выполняйте задания и получайте награды.
             </p>
 
             <div class="card" style="background: rgba(128,128,128,0.12);">
@@ -196,7 +216,7 @@
         </div>
     </div>
 
-    <!-- ВКЛАДКА 4: ГИЛЬДИЯ -->
+    <!-- ВКЛАДКА 4: ШТАБ / ГИЛЬДИЯ -->
     <div id="tab-guild" class="tab-content">
         <div class="card">
             <h3>🏛️ Торговый Дом</h3>
@@ -207,7 +227,7 @@
                 <span>Бонус к доходу:</span> <b id="house-bonus">+0 💰</b>
             </div>
             <p style="font-size:13px;">
-                Каждый уровень Торгового Дома добавляет <b>+5 золота</b> к продаже ресурсов и победе в дуэли.
+                Каждый уровень добавляет <b>+5 золота</b> к продаже ресурсов и победе в дуэли.
             </p>
             <div class="row">
                 <span>Стоимость улучшения:</span>
@@ -217,14 +237,74 @@
                 ⬆️ Улучшить Торговый Дом
             </button>
         </div>
+
+        <div class="card">
+            <h3>🎁 Ежедневный бонус</h3>
+            <p style="font-size:13px;">Заходите каждый день и получайте <b>200 золота</b>.</p>
+            <button id="claim-daily" class="gold-btn" style="width:100%;">
+                🎁 Забрать 200 💰
+            </button>
+            <div id="daily-status" style="font-size:12px; margin-top:6px; opacity:0.75;"></div>
+        </div>
+
+        <div class="card">
+            <h3>🤝 Пригласить друзей</h3>
+            <p style="font-size:13px;">
+                За каждого друга, который зайдёт по вашей ссылке, вы получите <b>+300 золота</b>.
+            </p>
+            <button id="invite-friend" style="width:100%;">
+                📤 Поделиться игрой с другом
+            </button>
+            <div id="ref-status" style="font-size:12px; margin-top:6px; opacity:0.75;"></div>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 5: ЛАВКА -->
+    <div id="tab-shop" class="tab-content">
+        <div class="card">
+            <h3>🛒 Лавка Гильдии</h3>
+            <p style="font-size:12px; color:var(--tg-theme-hint-color, #666);">
+                Здесь продаются премиум-усиления. Сейчас активен тестовый режим (в Части 7 подключим реальные Telegram Stars ⭐).
+            </p>
+
+            <div class="card" style="background: rgba(138,43,226,0.12);">
+                <b>👑 Советник гильдии (VIP)</b>
+                <p style="font-size:12px; margin:4px 0;">
+                    +50% к золоту за победы и продажи, подсказки на Арене, значок 👑.
+                </p>
+                <div class="row">
+                    <span>Цена: <b>50 ⭐</b> (тест: бесплатно)</span>
+                    <button class="vip-btn" id="buy-vip">Включить VIP</button>
+                </div>
+            </div>
+
+            <div class="card" style="background: rgba(184,134,11,0.12);">
+                <b>💰 Сундук золота</b>
+                <p style="font-size:12px; margin:4px 0;">Мгновенно +1000 золота в казну.</p>
+                <div class="row">
+                    <span>Цена: <b>25 ⭐</b> (тест: бесплатно)</span>
+                    <button class="gold-btn" id="buy-chest">Открыть сундук</button>
+                </div>
+            </div>
+
+            <div class="card" style="background: rgba(36,129,204,0.12);">
+                <b>🔄 Сброс контрактов</b>
+                <p style="font-size:12px; margin:4px 0;">Мгновенно начать новый цикл контрактов.</p>
+                <div class="row">
+                    <span>Цена: <b>15 ⭐</b> (тест: бесплатно)</span>
+                    <button id="buy-reset">Сбросить цикл</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- НИЖНЯЯ НАВИГАЦИЯ -->
     <div class="nav-bar">
         <button class="nav-btn active" data-tab="market">🏪 Рынок</button>
         <button class="nav-btn" data-tab="arena">⚔️ Арена</button>
-        <button class="nav-btn" data-tab="contracts">📜 Контракты</button>
-        <button class="nav-btn" data-tab="guild">🏛️ Гильдия</button>
+        <button class="nav-btn" data-tab="contracts">📜 Квесты</button>
+        <button class="nav-btn" data-tab="guild">🏛️ Штаб</button>
+        <button class="nav-btn" data-tab="shop">🛒 Лавка</button>
     </div>
 
     <script>
@@ -233,13 +313,18 @@
         tg.expand();
 
         const user = tg.initDataUnsafe?.user;
+        const userId = user?.id || 'guest';
+        const botUsername = 'guild_chronicles_2026_bot';
+
         if (user) {
             document.getElementById('user-name').textContent = user.first_name;
         }
 
+        const SAVE_KEY_V5 = 'guild_market_save_v5';
         const SAVE_KEY_V4 = 'guild_market_save_v4';
         const SAVE_KEY_V3 = 'guild_market_save_v3';
         const BASE_BET = 20;
+        const DAILY_COOLDOWN = 24 * 60 * 60 * 1000;
 
         const RIVALS = [
             'Гильдия Багрового Клыка',
@@ -271,17 +356,27 @@
             bias: 0,
             rumor: RUMORS[4].text,
             houseLevel: 1,
-            // счётчики цикла контрактов
             cycleTrades: 0,
             cycleDuels: 0,
             cycleSales: 0,
-            claimed: { c1: false, c2: false, c3: false }
+            claimed: { c1: false, c2: false, c3: false },
+            vip: false,
+            lastDaily: 0,
+            referredBy: null
         };
 
         let state = JSON.parse(JSON.stringify(defaultState));
 
         function getHouseBonus() {
             return (state.houseLevel - 1) * 5;
+        }
+
+        function getVipMultiplier() {
+            return state.vip ? 1.5 : 1;
+        }
+
+        function calcReward(base) {
+            return Math.round((base + getHouseBonus()) * getVipMultiplier());
         }
 
         function getBetAmount() {
@@ -296,6 +391,15 @@
             document.getElementById('log').textContent = text;
         }
 
+        function getAdvisorHintText() {
+            if (!state.vip) {
+                return '🔒 Подсказка Советника доступна в Лавке';
+            }
+            if (state.bias > 0) return '🔮 Шёпот Советника: вероятнее рост цены 📈';
+            if (state.bias < 0) return '🔮 Шёпот Советника: вероятнее падение цены 📉';
+            return '🔮 Шёпот Советника: рынок нестабилен (шансы 50/50)';
+        }
+
         function render() {
             document.getElementById('gold').textContent = state.gold;
             document.getElementById('ore-count').textContent = state.ore;
@@ -307,6 +411,9 @@
             document.getElementById('rival-name').textContent = state.rivalName;
             document.getElementById('rival-rating').textContent = state.rivalRating;
             document.getElementById('rumor-text').textContent = state.rumor;
+            document.getElementById('advisor-hint').textContent = getAdvisorHintText();
+
+            document.getElementById('vip-badge').style.display = state.vip ? 'inline-block' : 'none';
 
             document.getElementById('house-level').textContent = state.houseLevel;
             document.getElementById('house-level-badge').textContent = 'Ур. ' + state.houseLevel;
@@ -338,15 +445,36 @@
             document.getElementById('claim-c2').textContent = state.claimed.c2 ? '✅ Получено' : 'Получить 100 💰 и +20 ⚔️';
             document.getElementById('claim-c3').textContent = state.claimed.c3 ? '✅ Получено' : 'Получить 250 💰';
 
-            // Улучшение дома
+            // Гильдия
             document.getElementById('upgrade-house').disabled = state.gold < getHouseUpgradeCost();
+
+            // Ежедневный бонус
+            const now = Date.now();
+            const dailyReady = now - (state.lastDaily || 0) >= DAILY_COOLDOWN;
+            const dailyBtn = document.getElementById('claim-daily');
+            dailyBtn.disabled = !dailyReady;
+            if (dailyReady) {
+                document.getElementById('daily-status').textContent = 'Награда доступна!';
+            } else {
+                const hoursLeft = Math.ceil((DAILY_COOLDOWN - (now - state.lastDaily)) / (60 * 60 * 1000));
+                document.getElementById('daily-status').textContent = `Следующая награда через ~${hoursLeft} ч.`;
+            }
+
+            // Рефералка
+            document.getElementById('ref-status').textContent = state.referredBy
+                ? `Вы пришли по приглашению: ${state.referredBy}`
+                : `Ваш ID: ${userId}`;
+
+            // Лавка
+            document.getElementById('buy-vip').textContent = state.vip ? 'VIP активен' : 'Включить VIP';
+            document.getElementById('buy-vip').disabled = state.vip;
         }
 
         function save() {
             const data = JSON.stringify(state);
-            localStorage.setItem(SAVE_KEY_V4, data);
+            localStorage.setItem(SAVE_KEY_V5, data);
             if (tg.initData && tg.CloudStorage) {
-                tg.CloudStorage.setItem(SAVE_KEY_V4, data, (err) => {
+                tg.CloudStorage.setItem(SAVE_KEY_V5, data, (err) => {
                     if (err) console.error('CloudStorage error:', err);
                 });
             }
@@ -368,27 +496,32 @@
             const finish = (raw) => {
                 let ok = applyLoadedData(raw);
                 if (!ok) {
-                    // Попробуем перенести сохранение из v3
-                    const oldLocal = localStorage.getItem(SAVE_KEY_V3);
-                    if (oldLocal && applyLoadedData(oldLocal)) {
-                        addLog('Прогресс перенесён из версии 3.');
+                    const oldV4 = localStorage.getItem(SAVE_KEY_V4);
+                    if (oldV4 && applyLoadedData(oldV4)) {
+                        addLog('Прогресс перенесён из версии 4.');
                     } else {
                         addLog('Новая игра. Удачной торговли!');
                     }
                 }
+
+                // Проверка реферального старта
+                const startParam = tg.initDataUnsafe?.start_param;
+                if (startParam && startParam.startsWith('ref_') && !state.referredBy) {
+                    state.referredBy = startParam;
+                    state.gold += 300;
+                    addLog('🤝 Бонус за вход по приглашению: +300 золота!');
+                }
+
                 render();
             };
 
             if (tg.initData && tg.CloudStorage) {
-                tg.CloudStorage.getItem(SAVE_KEY_V4, (err, value) => {
-                    if (!err && value) {
-                        finish(value);
-                    } else {
-                        finish(localStorage.getItem(SAVE_KEY_V4));
-                    }
+                tg.CloudStorage.getItem(SAVE_KEY_V5, (err, value) => {
+                    if (!err && value) finish(value);
+                    else finish(localStorage.getItem(SAVE_KEY_V5));
                 });
             } else {
-                finish(localStorage.getItem(SAVE_KEY_V4));
+                finish(localStorage.getItem(SAVE_KEY_V5));
             }
         }
 
@@ -428,14 +561,14 @@
 
         document.getElementById('sell-ore').onclick = () => {
             if (state.ore > 0) {
-                const earned = state.orePrice + getHouseBonus();
+                const earned = calcReward(state.orePrice);
                 state.gold += earned;
                 state.ore -= 1;
                 state.cycleTrades += 1;
                 state.cycleSales += 1;
                 const d = movePrices();
                 randomRumor();
-                addLog(`Продана руда за ${earned} золота (вкл. бонус дома). Цена изменилась на ${d > 0 ? '+' : ''}${d}.`);
+                addLog(`Продана руда за ${earned} золота. Цена изменилась на ${d > 0 ? '+' : ''}${d}.`);
                 render();
                 save();
             }
@@ -455,13 +588,13 @@
 
         document.getElementById('sell-gem').onclick = () => {
             if (state.gems > 0) {
-                const earned = state.gemPrice + getHouseBonus();
+                const earned = calcReward(state.gemPrice);
                 state.gold += earned;
                 state.gems -= 1;
                 state.cycleTrades += 1;
                 state.cycleSales += 1;
                 movePrices();
-                addLog(`Продан самоцвет за ${earned} золота (вкл. бонус дома).`);
+                addLog(`Продан самоцвет за ${earned} золота.`);
                 render();
                 save();
             }
@@ -482,7 +615,7 @@
             state.cycleDuels += 1;
 
             if (playerWon) {
-                const reward = bet + getHouseBonus();
+                const reward = calcReward(bet);
                 state.gold += reward;
                 state.rating += 15;
                 state.wins += 1;
@@ -564,10 +697,60 @@
             if (state.gold >= cost) {
                 state.gold -= cost;
                 state.houseLevel += 1;
-                addLog(`🏛️ Торговый Дом улучшен до уровня ${state.houseLevel}! Бонус к доходу: +${getHouseBonus()} золота.`);
+                addLog(`🏛️ Торговый Дом улучшен до уровня ${state.houseLevel}!`);
                 render();
                 save();
             }
+        };
+
+        // Ежедневный бонус
+        document.getElementById('claim-daily').onclick = () => {
+            if (Date.now() - (state.lastDaily || 0) >= DAILY_COOLDOWN) {
+                state.lastDaily = Date.now();
+                state.gold += 200;
+                addLog('🎁 Ежедневный бонус получен: +200 золота!');
+                render();
+                save();
+            }
+        };
+
+        // Рефералка
+        document.getElementById('invite-friend').onclick = () => {
+            const link = `https://t.me/${botUsername}?startapp=ref_${userId}`;
+            const text = 'Играй в «Хроники Гильдий: Теневой Рынок» и зарабатывай золото!';
+            const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+            if (tg.openTelegramLink) {
+                tg.openTelegramLink(shareUrl);
+            } else {
+                window.open(shareUrl, '_blank');
+            }
+        };
+
+        // Лавка (пока тестовый режим)
+        document.getElementById('buy-vip').onclick = () => {
+            if (!state.vip) {
+                state.vip = true;
+                addLog('👑 Активирован статус «Советник» (VIP): +50% золота и подсказки на Арене!');
+                render();
+                save();
+            }
+        };
+
+        document.getElementById('buy-chest').onclick = () => {
+            state.gold += 1000;
+            addLog('💰 Открыт сундук золота: +1000!');
+            render();
+            save();
+        };
+
+        document.getElementById('buy-reset').onclick = () => {
+            state.cycleTrades = 0;
+            state.cycleDuels = 0;
+            state.cycleSales = 0;
+            state.claimed = { c1: false, c2: false, c3: false };
+            addLog('🔄 Цикл контрактов сброшен через Лавку.');
+            render();
+            save();
         };
 
         // Вкладки
