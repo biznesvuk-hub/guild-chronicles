@@ -68,7 +68,7 @@
             <span>💰 Золото:</span> <b id="gold">500</b>
         </div>
         <div class="row">
-            <span>🪨 Руда:</span> <b id="ore-count">10</b>
+            <span>⛏️ Руда:</span> <b id="ore-count">10</b>
         </div>
         <div class="row">
             <span>💎 Самоцветы:</span> <b id="gem-count">0</b>
@@ -82,7 +82,7 @@
     </div>
 
     <div class="card">
-        <h3>🪨 Рынок руды</h3>
+        <h3>⛏️ Рынок руды</h3>
         <div class="row">
             <span>Цена:</span>
             <span class="price" id="ore-price">100</span>
@@ -259,7 +259,6 @@
             return safeOreDelta;
         }
 
-        // Кнопки рынка
         document.getElementById('buy-ore').onclick = () => {
             if (state.gold >= state.orePrice) {
                 state.gold -= state.orePrice;
@@ -306,7 +305,6 @@
             }
         };
 
-        // Дуэль прогнозов
         function resolveDuel(playerGuess) {
             if (state.gold < BET_AMOUNT) return;
 
@@ -349,7 +347,6 @@
         document.getElementById('predict-up').onclick = () => resolveDuel('up');
         document.getElementById('predict-down').onclick = () => resolveDuel('down');
 
-        // Старт
         load();
         render();
     </script>
