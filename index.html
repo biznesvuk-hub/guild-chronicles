@@ -8,69 +8,81 @@
     <style>
         body {
             font-family: sans-serif;
-            padding: 16px;
+            padding: 12px;
             margin: 0;
             background-color: var(--tg-theme-bg-color, #ffffff);
             color: var(--tg-theme-text-color, #000000);
         }
+        h2, h3 { margin: 6px 0; }
         .card {
-            padding: 12px 16px;
+            padding: 12px;
             border-radius: 12px;
             background-color: var(--tg-theme-secondary-bg-color, #f0f0f0);
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
         .row {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
         button {
-            padding: 8px 14px;
+            padding: 8px 12px;
             font-size: 14px;
             border: none;
             border-radius: 8px;
             background-color: var(--tg-theme-button-color, #2481cc);
             color: var(--tg-theme-button-text-color, #ffffff);
             cursor: pointer;
+            margin: 2px;
         }
-        button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-        .price {
-            font-weight: bold;
-            font-size: 16px;
-        }
-        #status {
+        button.up { background-color: #2ea043; color: #fff; }
+        button.down { background-color: #da3633; color: #fff; }
+        button:disabled { opacity: 0.45; cursor: not-allowed; }
+        .price { font-weight: bold; font-size: 16px; }
+        .badge {
             font-size: 12px;
-            opacity: 0.7;
-            text-align: center;
-            margin-top: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: rgba(128,128,128,0.25);
+        }
+        #log {
+            font-size: 13px;
+            line-height: 1.4;
+            min-height: 40px;
+            white-space: pre-line;
+        }
+        .rumor {
+            font-style: italic;
+            font-size: 13px;
+            color: var(--tg-theme-hint-color, #666);
         }
     </style>
 </head>
 <body>
     <h2>🏰 Теневой Рынок</h2>
-    <p>Привет, <b id="user-name">гость</b>!</p>
+    <p style="margin-top:0;">Глава гильдии: <b id="user-name">гость</b></p>
 
     <div class="card">
         <div class="row">
-            <span>💰 Золото:</span>
-            <b id="gold">500</b>
+            <span>💰 Золото:</span> <b id="gold">500</b>
         </div>
         <div class="row">
-            <span>🪨 Руда:</span>
-            <b id="ore-count">10</b>
+            <span>🪨 Руда:</span> <b id="ore-count">10</b>
         </div>
         <div class="row">
-            <span>💎 Самоцветы:</span>
-            <b id="gem-count">0</b>
+            <span>💎 Самоцветы:</span> <b id="gem-count">0</b>
+        </div>
+        <div class="row">
+            <span>⚔️ Влияние (Рейтинг):</span> <b id="rating">100</b>
+        </div>
+        <div class="row">
+            <span>🏆 Победы / Поражения:</span> <b id="record">0 / 0</b>
         </div>
     </div>
 
     <div class="card">
-        <h3>🪨 Руда</h3>
+        <h3>🪨 Рынок руды</h3>
         <div class="row">
             <span>Цена:</span>
             <span class="price" id="ore-price">100</span>
@@ -79,10 +91,11 @@
             <button id="buy-ore">Купить</button>
             <button id="sell-ore">Продать</button>
         </div>
+        <div class="rumor" id="rumor-text">Слух: обстановка на рудниках стабильна.</div>
     </div>
 
     <div class="card">
-        <h3>💎 Самоцветы</h3>
+        <h3>💎 Рынок самоцветов</h3>
         <div class="row">
             <span>Цена:</span>
             <span class="price" id="gem-price">350</span>
@@ -93,7 +106,29 @@
         </div>
     </div>
 
-    <div id="status">Загрузка сохранения...</div>
+    <div class="card">
+        <h3>⚔️ Арена Прогнозов</h3>
+        <div class="row">
+            <span>Соперник:</span>
+            <b id="rival-name">Гильдия Тени</b>
+        </div>
+        <div class="row">
+            <span>Рейтинг соперника:</span>
+            <span class="badge" id="rival-rating">100</span>
+        </div>
+        <p style="font-size:13px; margin:6px 0;">
+            Сделайте ставку (20 золота) и угадайте, куда пойдёт цена руды в следующем раунде:
+        </p>
+        <div class="row">
+            <button class="up" id="predict-up">📈 Вверх</button>
+            <button class="down" id="predict-down">📉 Вниз</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>📜 Журнал событий</h3>
+        <div id="log">Добро пожаловать на Теневой Рынок!</div>
+    </div>
 
     <script>
         const tg = window.Telegram.WebApp;
@@ -105,114 +140,216 @@
             document.getElementById('user-name').textContent = user.first_name;
         }
 
-        // Состояние игры
+        const SAVE_KEY = 'guild_market_save_v3';
+        const BET_AMOUNT = 20;
+
+        const RIVALS = [
+            'Гильдия Багрового Клыка',
+            'Орден Тихой Стали',
+            'Синдикат Чёрной Луны',
+            'Клан Северных Ворот',
+            'Братство Медной Монеты'
+        ];
+
+        const RUMORS = [
+            { text: 'Слух: на северных рудниках обвал — руда может подорожать.', bias: 8 },
+            { text: 'Слух: в порт прибыл караван с рудой — цены могут упасть.', bias: -8 },
+            { text: 'Слух: мастера скупают металл для войны — спрос растёт.', bias: 10 },
+            { text: 'Слух: слухи о мире снижают спрос на железо.', bias: -7 },
+            { text: 'Слух: обстановка на рудниках стабильна.', bias: 0 }
+        ];
+
         let state = {
             gold: 500,
             ore: 10,
             gems: 0,
             orePrice: 100,
-            gemPrice: 350
+            gemPrice: 350,
+            rating: 100,
+            wins: 0,
+            losses: 0,
+            rivalName: RIVALS[0],
+            rivalRating: 100,
+            bias: 0,
+            rumor: RUMORS[4].text
         };
 
-        const SAVE_KEY = 'guild_market_save_v2';
+        function addLog(text) {
+            document.getElementById('log').textContent = text;
+        }
 
-        // Обновление интерфейса
         function render() {
             document.getElementById('gold').textContent = state.gold;
             document.getElementById('ore-count').textContent = state.ore;
             document.getElementById('gem-count').textContent = state.gems;
+            document.getElementById('rating').textContent = state.rating;
+            document.getElementById('record').textContent = `${state.wins} / ${state.losses}`;
             document.getElementById('ore-price').textContent = state.orePrice;
             document.getElementById('gem-price').textContent = state.gemPrice;
+            document.getElementById('rival-name').textContent = state.rivalName;
+            document.getElementById('rival-rating').textContent = state.rivalRating;
+            document.getElementById('rumor-text').textContent = state.rumor;
 
             document.getElementById('buy-ore').disabled = state.gold < state.orePrice;
             document.getElementById('buy-gem').disabled = state.gold < state.gemPrice;
             document.getElementById('sell-ore').disabled = state.ore <= 0;
             document.getElementById('sell-gem').disabled = state.gems <= 0;
+
+            const canDuel = state.gold >= BET_AMOUNT;
+            document.getElementById('predict-up').disabled = !canDuel;
+            document.getElementById('predict-down').disabled = !canDuel;
         }
 
-        function setStatus(text) {
-            document.getElementById('status').textContent = text;
-        }
-
-        // Сохранение (Telegram CloudStorage с запасным вариантом localStorage)
         function save() {
             const data = JSON.stringify(state);
-            if (tg.CloudStorage) {
+            localStorage.setItem(SAVE_KEY, data);
+            if (tg.initData && tg.CloudStorage) {
                 tg.CloudStorage.setItem(SAVE_KEY, data, (err) => {
-                    if (!err) setStatus('Прогресс сохранён в Telegram');
-                    else setStatus('Ошибка сохранения: ' + err);
+                    if (err) console.error('CloudStorage error:', err);
                 });
-            } else {
-                localStorage.setItem(SAVE_KEY, data);
-                setStatus('Прогресс сохранён локально');
             }
         }
 
-        // Загрузка
         function load() {
-            if (tg.CloudStorage) {
+            const parseAndApply = (value) => {
+                if (!value) return false;
+                try {
+                    state = Object.assign(state, JSON.parse(value));
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            };
+
+            if (tg.initData && tg.CloudStorage) {
                 tg.CloudStorage.getItem(SAVE_KEY, (err, value) => {
                     if (!err && value) {
-                        try {
-                            state = JSON.parse(value);
-                            setStatus('Сохранение загружено');
-                        } catch (e) {
-                            setStatus('Новое сохранение');
-                        }
+                        parseAndApply(value);
+                        addLog('Сохранение загружено из Telegram.');
                     } else {
-                        setStatus('Новая игра');
+                        parseAndApply(localStorage.getItem(SAVE_KEY));
                     }
                     render();
                 });
             } else {
-                const value = localStorage.getItem(SAVE_KEY);
-                if (value) {
-                    try { state = JSON.parse(value); setStatus('Сохранение загружено'); }
-                    catch (e) {}
-                }
+                parseAndApply(localStorage.getItem(SAVE_KEY));
                 render();
             }
         }
 
-        // Изменение цены (случайное колебание)
-        function fluctuatePrices() {
-            state.orePrice = Math.max(20, state.orePrice + Math.floor(Math.random() * 21) - 10);
-            state.gemPrice = Math.max(100, state.gemPrice + Math.floor(Math.random() * 61) - 30);
-            render();
-            save();
+        function randomRumor() {
+            const r = RUMORS[Math.floor(Math.random() * RUMORS.length)];
+            state.rumor = r.text;
+            state.bias = r.bias;
         }
 
-        // Действия
+        function rotateRival() {
+            const name = RIVALS[Math.floor(Math.random() * RIVALS.length)];
+            state.rivalName = name;
+            state.rivalRating = Math.max(50, state.rating + Math.floor(Math.random() * 41) - 20);
+        }
+
+        function movePrices(extraBias = 0) {
+            const totalBias = state.bias + extraBias;
+            const oreDelta = Math.floor(Math.random() * 25) - 12 + Math.round(totalBias * 0.6);
+            const safeOreDelta = oreDelta === 0 ? 1 : oreDelta;
+
+            state.orePrice = Math.max(20, state.orePrice + safeOreDelta);
+            state.gemPrice = Math.max(100, state.gemPrice + Math.floor(Math.random() * 61) - 30);
+            return safeOreDelta;
+        }
+
+        // Кнопки рынка
         document.getElementById('buy-ore').onclick = () => {
             if (state.gold >= state.orePrice) {
                 state.gold -= state.orePrice;
                 state.ore += 1;
-                fluctuatePrices();
+                const d = movePrices();
+                randomRumor();
+                addLog(`Куплена руда за ${state.orePrice} золота. Цена изменилась на ${d > 0 ? '+' : ''}${d}.`);
+                render();
+                save();
             }
         };
+
         document.getElementById('sell-ore').onclick = () => {
             if (state.ore > 0) {
                 state.gold += state.orePrice;
                 state.ore -= 1;
-                fluctuatePrices();
+                const d = movePrices();
+                randomRumor();
+                addLog(`Продана руда за ${state.orePrice} золота. Цена изменилась на ${d > 0 ? '+' : ''}${d}.`);
+                render();
+                save();
             }
         };
+
         document.getElementById('buy-gem').onclick = () => {
             if (state.gold >= state.gemPrice) {
                 state.gold -= state.gemPrice;
                 state.gems += 1;
-                fluctuatePrices();
+                movePrices();
+                addLog(`Куплен самоцвет за ${state.gemPrice} золота.`);
+                render();
+                save();
             }
         };
+
         document.getElementById('sell-gem').onclick = () => {
             if (state.gems > 0) {
                 state.gold += state.gemPrice;
                 state.gems -= 1;
-                fluctuatePrices();
+                movePrices();
+                addLog(`Продан самоцвет за ${state.gemPrice} золота.`);
+                render();
+                save();
             }
         };
 
-        // Запуск
+        // Дуэль прогнозов
+        function resolveDuel(playerGuess) {
+            if (state.gold < BET_AMOUNT) return;
+
+            const oldPrice = state.orePrice;
+            const delta = movePrices();
+            const actualDirection = delta > 0 ? 'up' : 'down';
+            const rivalGuess = Math.random() < 0.5 ? 'up' : 'down';
+
+            const playerWon = playerGuess === actualDirection;
+            const rivalWon = rivalGuess === actualDirection;
+
+            if (playerWon) {
+                state.gold += BET_AMOUNT;
+                state.rating += 15;
+                state.wins += 1;
+            } else {
+                state.gold -= BET_AMOUNT;
+                state.rating = Math.max(0, state.rating - 10);
+                state.losses += 1;
+            }
+
+            const dirText = actualDirection === 'up' ? '📈 Вверх' : '📉 Вниз';
+            const resultText = playerWon
+                ? `ПОБЕДА! Вы угадали (${dirText}). +${BET_AMOUNT} золота, +15 влияния.`
+                : `Поражение. Цена пошла ${dirText}. -${BET_AMOUNT} золота, -10 влияния.`;
+
+            const rivalText = rivalWon ? 'Соперник тоже угадал.' : 'Соперник ошибся.';
+
+            addLog(
+                `⚔️ Дуэль с «${state.rivalName}» (руда: ${oldPrice} → ${state.orePrice})\n` +
+                `${resultText}\n${rivalText}`
+            );
+
+            randomRumor();
+            rotateRival();
+            render();
+            save();
+        }
+
+        document.getElementById('predict-up').onclick = () => resolveDuel('up');
+        document.getElementById('predict-down').onclick = () => resolveDuel('down');
+
+        // Старт
         load();
         render();
     </script>
