@@ -8,8 +8,9 @@
     <style>
         body {
             font-family: sans-serif;
-            padding: 12px;
+            padding: 10px;
             margin: 0;
+            padding-bottom: 70px;
             background-color: var(--tg-theme-bg-color, #ffffff);
             color: var(--tg-theme-text-color, #000000);
         }
@@ -38,6 +39,7 @@
         }
         button.up { background-color: #2ea043; color: #fff; }
         button.down { background-color: #da3633; color: #fff; }
+        button.gold-btn { background-color: #b8860b; color: #fff; }
         button:disabled { opacity: 0.45; cursor: not-allowed; }
         .price { font-weight: bold; font-size: 16px; }
         .badge {
@@ -57,77 +59,172 @@
             font-size: 13px;
             color: var(--tg-theme-hint-color, #666);
         }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .nav-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            display: flex;
+            background-color: var(--tg-theme-secondary-bg-color, #eaeaea);
+            border-top: 1px solid rgba(128,128,128,0.2);
+            padding: 6px 4px;
+            justify-content: space-around;
+        }
+        .nav-btn {
+            flex: 1;
+            text-align: center;
+            padding: 8px 4px;
+            font-size: 12px;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--tg-theme-text-color, #000);
+            margin: 0 2px;
+        }
+        .nav-btn.active {
+            background-color: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #fff);
+            font-weight: bold;
+        }
     </style>
 </head>
 <body>
     <h2>🏰 Теневой Рынок</h2>
     <p style="margin-top:0;">Глава гильдии: <b id="user-name">гость</b></p>
 
-    <div class="card">
-        <div class="row">
-            <span>💰 Золото:</span> <b id="gold">500</b>
+    <!-- ВКЛАДКА 1: РЫНОК -->
+    <div id="tab-market" class="tab-content active">
+        <div class="card">
+            <div class="row"><span>💰 Золото:</span> <b id="gold">500</b></div>
+            <div class="row"><span>⛏️ Руда:</span> <b id="ore-count">10</b></div>
+            <div class="row"><span>💎 Самоцветы:</span> <b id="gem-count">0</b></div>
+            <div class="row"><span>⚔️ Влияние:</span> <b id="rating">100</b></div>
+            <div class="row"><span>🏛️ Торговый Дом:</span> <b id="house-level-badge">Ур. 1</b></div>
         </div>
-        <div class="row">
-            <span>⛏️ Руда:</span> <b id="ore-count">10</b>
+
+        <div class="card">
+            <h3>⛏️ Рынок руды</h3>
+            <div class="row">
+                <span>Цена:</span>
+                <span class="price" id="ore-price">100</span>
+            </div>
+            <div class="row">
+                <button id="buy-ore">Купить</button>
+                <button id="sell-ore">Продать</button>
+            </div>
+            <div class="rumor" id="rumor-text">Слух: обстановка на рудниках стабильна.</div>
         </div>
-        <div class="row">
-            <span>💎 Самоцветы:</span> <b id="gem-count">0</b>
-        </div>
-        <div class="row">
-            <span>⚔️ Влияние (Рейтинг):</span> <b id="rating">100</b>
-        </div>
-        <div class="row">
-            <span>🏆 Победы / Поражения:</span> <b id="record">0 / 0</b>
+
+        <div class="card">
+            <h3>💎 Рынок самоцветов</h3>
+            <div class="row">
+                <span>Цена:</span>
+                <span class="price" id="gem-price">350</span>
+            </div>
+            <div class="row">
+                <button id="buy-gem">Купить</button>
+                <button id="sell-gem">Продать</button>
+            </div>
         </div>
     </div>
 
-    <div class="card">
-        <h3>⛏️ Рынок руды</h3>
-        <div class="row">
-            <span>Цена:</span>
-            <span class="price" id="ore-price">100</span>
+    <!-- ВКЛАДКА 2: АРЕНА -->
+    <div id="tab-arena" class="tab-content">
+        <div class="card">
+            <h3>⚔️ Арена Прогнозов</h3>
+            <div class="row">
+                <span>Соперник:</span> <b id="rival-name">Гильдия Тени</b>
+            </div>
+            <div class="row">
+                <span>Рейтинг соперника:</span>
+                <span class="badge" id="rival-rating">100</span>
+            </div>
+            <p style="font-size:13px; margin:6px 0;">
+                Ставка: <b id="bet-display">20</b> золота. Угадайте, куда пойдёт цена руды:
+            </p>
+            <div class="row">
+                <button class="up" id="predict-up">📈 Вверх</button>
+                <button class="down" id="predict-down">📉 Вниз</button>
+            </div>
+            <div class="row" style="margin-top:6px;">
+                <span>🏆 Победы / Поражения:</span> <b id="record">0 / 0</b>
+            </div>
         </div>
-        <div class="row">
-            <button id="buy-ore">Купить</button>
-            <button id="sell-ore">Продать</button>
-        </div>
-        <div class="rumor" id="rumor-text">Слух: обстановка на рудниках стабильна.</div>
-    </div>
 
-    <div class="card">
-        <h3>💎 Рынок самоцветов</h3>
-        <div class="row">
-            <span>Цена:</span>
-            <span class="price" id="gem-price">350</span>
-        </div>
-        <div class="row">
-            <button id="buy-gem">Купить</button>
-            <button id="sell-gem">Продать</button>
-        </div>
-    </div>
-
-    <div class="card">
-        <h3>⚔️ Арена Прогнозов</h3>
-        <div class="row">
-            <span>Соперник:</span>
-            <b id="rival-name">Гильдия Тени</b>
-        </div>
-        <div class="row">
-            <span>Рейтинг соперника:</span>
-            <span class="badge" id="rival-rating">100</span>
-        </div>
-        <p style="font-size:13px; margin:6px 0;">
-            Сделайте ставку (20 золота) и угадайте, куда пойдёт цена руды в следующем раунде:
-        </p>
-        <div class="row">
-            <button class="up" id="predict-up">📈 Вверх</button>
-            <button class="down" id="predict-down">📉 Вниз</button>
+        <div class="card">
+            <h3>📜 Журнал событий</h3>
+            <div id="log">Добро пожаловать на Арену!</div>
         </div>
     </div>
 
-    <div class="card">
-        <h3>📜 Журнал событий</h3>
-        <div id="log">Добро пожаловать на Теневой Рынок!</div>
+    <!-- ВКЛАДКА 3: КОНТРАКТЫ -->
+    <div id="tab-contracts" class="tab-content">
+        <div class="card">
+            <h3>📜 Контракты гильдии</h3>
+            <p style="font-size:13px; color:var(--tg-theme-hint-color, #666);">
+                Выполняйте задания и получайте награды. Когда все 3 контракта закрыты — начните новый цикл.
+            </p>
+
+            <div class="card" style="background: rgba(128,128,128,0.12);">
+                <b>1. Торговля на рынке</b>
+                <div class="row" style="margin-top:4px;">
+                    <span>Сделок: <b id="c1-progress">0 / 3</b></span>
+                    <button class="gold-btn" id="claim-c1">Получить 150 💰</button>
+                </div>
+            </div>
+
+            <div class="card" style="background: rgba(128,128,128,0.12);">
+                <b>2. Испытание на Арене</b>
+                <div class="row" style="margin-top:4px;">
+                    <span>Дуэлей: <b id="c2-progress">0 / 2</b></span>
+                    <button class="gold-btn" id="claim-c2">Получить 100 💰 и +20 ⚔️</button>
+                </div>
+            </div>
+
+            <div class="card" style="background: rgba(128,128,128,0.12);">
+                <b>3. Продажа ресурсов</b>
+                <div class="row" style="margin-top:4px;">
+                    <span>Продаж: <b id="c3-progress">0 / 5</b></span>
+                    <button class="gold-btn" id="claim-c3">Получить 250 💰</button>
+                </div>
+            </div>
+
+            <button id="new-cycle" style="width:100%; margin-top:6px;">
+                🔄 Начать новый цикл контрактов
+            </button>
+        </div>
+    </div>
+
+    <!-- ВКЛАДКА 4: ГИЛЬДИЯ -->
+    <div id="tab-guild" class="tab-content">
+        <div class="card">
+            <h3>🏛️ Торговый Дом</h3>
+            <div class="row">
+                <span>Текущий уровень:</span> <b id="house-level">1</b>
+            </div>
+            <div class="row">
+                <span>Бонус к доходу:</span> <b id="house-bonus">+0 💰</b>
+            </div>
+            <p style="font-size:13px;">
+                Каждый уровень Торгового Дома добавляет <b>+5 золота</b> к продаже ресурсов и победе в дуэли.
+            </p>
+            <div class="row">
+                <span>Стоимость улучшения:</span>
+                <b id="house-cost">200 💰</b>
+            </div>
+            <button id="upgrade-house" style="width:100%;">
+                ⬆️ Улучшить Торговый Дом
+            </button>
+        </div>
+    </div>
+
+    <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+    <div class="nav-bar">
+        <button class="nav-btn active" data-tab="market">🏪 Рынок</button>
+        <button class="nav-btn" data-tab="arena">⚔️ Арена</button>
+        <button class="nav-btn" data-tab="contracts">📜 Контракты</button>
+        <button class="nav-btn" data-tab="guild">🏛️ Гильдия</button>
     </div>
 
     <script>
@@ -140,8 +237,9 @@
             document.getElementById('user-name').textContent = user.first_name;
         }
 
-        const SAVE_KEY = 'guild_market_save_v3';
-        const BET_AMOUNT = 20;
+        const SAVE_KEY_V4 = 'guild_market_save_v4';
+        const SAVE_KEY_V3 = 'guild_market_save_v3';
+        const BASE_BET = 20;
 
         const RIVALS = [
             'Гильдия Багрового Клыка',
@@ -159,7 +257,7 @@
             { text: 'Слух: обстановка на рудниках стабильна.', bias: 0 }
         ];
 
-        let state = {
+        const defaultState = {
             gold: 500,
             ore: 10,
             gems: 0,
@@ -171,8 +269,28 @@
             rivalName: RIVALS[0],
             rivalRating: 100,
             bias: 0,
-            rumor: RUMORS[4].text
+            rumor: RUMORS[4].text,
+            houseLevel: 1,
+            // счётчики цикла контрактов
+            cycleTrades: 0,
+            cycleDuels: 0,
+            cycleSales: 0,
+            claimed: { c1: false, c2: false, c3: false }
         };
+
+        let state = JSON.parse(JSON.stringify(defaultState));
+
+        function getHouseBonus() {
+            return (state.houseLevel - 1) * 5;
+        }
+
+        function getBetAmount() {
+            return BASE_BET;
+        }
+
+        function getHouseUpgradeCost() {
+            return 200 * state.houseLevel;
+        }
 
         function addLog(text) {
             document.getElementById('log').textContent = text;
@@ -190,50 +308,87 @@
             document.getElementById('rival-rating').textContent = state.rivalRating;
             document.getElementById('rumor-text').textContent = state.rumor;
 
+            document.getElementById('house-level').textContent = state.houseLevel;
+            document.getElementById('house-level-badge').textContent = 'Ур. ' + state.houseLevel;
+            document.getElementById('house-bonus').textContent = '+' + getHouseBonus() + ' 💰';
+            document.getElementById('house-cost').textContent = getHouseUpgradeCost() + ' 💰';
+            document.getElementById('bet-display').textContent = getBetAmount();
+
+            // Кнопки рынка
             document.getElementById('buy-ore').disabled = state.gold < state.orePrice;
             document.getElementById('buy-gem').disabled = state.gold < state.gemPrice;
             document.getElementById('sell-ore').disabled = state.ore <= 0;
             document.getElementById('sell-gem').disabled = state.gems <= 0;
 
-            const canDuel = state.gold >= BET_AMOUNT;
+            // Арена
+            const canDuel = state.gold >= getBetAmount();
             document.getElementById('predict-up').disabled = !canDuel;
             document.getElementById('predict-down').disabled = !canDuel;
+
+            // Контракты
+            document.getElementById('c1-progress').textContent = `${Math.min(state.cycleTrades, 3)} / 3`;
+            document.getElementById('c2-progress').textContent = `${Math.min(state.cycleDuels, 2)} / 2`;
+            document.getElementById('c3-progress').textContent = `${Math.min(state.cycleSales, 5)} / 5`;
+
+            document.getElementById('claim-c1').disabled = state.claimed.c1 || state.cycleTrades < 3;
+            document.getElementById('claim-c2').disabled = state.claimed.c2 || state.cycleDuels < 2;
+            document.getElementById('claim-c3').disabled = state.claimed.c3 || state.cycleSales < 5;
+
+            document.getElementById('claim-c1').textContent = state.claimed.c1 ? '✅ Получено' : 'Получить 150 💰';
+            document.getElementById('claim-c2').textContent = state.claimed.c2 ? '✅ Получено' : 'Получить 100 💰 и +20 ⚔️';
+            document.getElementById('claim-c3').textContent = state.claimed.c3 ? '✅ Получено' : 'Получить 250 💰';
+
+            // Улучшение дома
+            document.getElementById('upgrade-house').disabled = state.gold < getHouseUpgradeCost();
         }
 
         function save() {
             const data = JSON.stringify(state);
-            localStorage.setItem(SAVE_KEY, data);
+            localStorage.setItem(SAVE_KEY_V4, data);
             if (tg.initData && tg.CloudStorage) {
-                tg.CloudStorage.setItem(SAVE_KEY, data, (err) => {
+                tg.CloudStorage.setItem(SAVE_KEY_V4, data, (err) => {
                     if (err) console.error('CloudStorage error:', err);
                 });
             }
         }
 
+        function applyLoadedData(raw) {
+            if (!raw) return false;
+            try {
+                const parsed = JSON.parse(raw);
+                state = Object.assign(JSON.parse(JSON.stringify(defaultState)), parsed);
+                if (!state.claimed) state.claimed = { c1: false, c2: false, c3: false };
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
         function load() {
-            const parseAndApply = (value) => {
-                if (!value) return false;
-                try {
-                    state = Object.assign(state, JSON.parse(value));
-                    return true;
-                } catch (e) {
-                    return false;
+            const finish = (raw) => {
+                let ok = applyLoadedData(raw);
+                if (!ok) {
+                    // Попробуем перенести сохранение из v3
+                    const oldLocal = localStorage.getItem(SAVE_KEY_V3);
+                    if (oldLocal && applyLoadedData(oldLocal)) {
+                        addLog('Прогресс перенесён из версии 3.');
+                    } else {
+                        addLog('Новая игра. Удачной торговли!');
+                    }
                 }
+                render();
             };
 
             if (tg.initData && tg.CloudStorage) {
-                tg.CloudStorage.getItem(SAVE_KEY, (err, value) => {
+                tg.CloudStorage.getItem(SAVE_KEY_V4, (err, value) => {
                     if (!err && value) {
-                        parseAndApply(value);
-                        addLog('Сохранение загружено из Telegram.');
+                        finish(value);
                     } else {
-                        parseAndApply(localStorage.getItem(SAVE_KEY));
+                        finish(localStorage.getItem(SAVE_KEY_V4));
                     }
-                    render();
                 });
             } else {
-                parseAndApply(localStorage.getItem(SAVE_KEY));
-                render();
+                finish(localStorage.getItem(SAVE_KEY_V4));
             }
         }
 
@@ -249,20 +404,20 @@
             state.rivalRating = Math.max(50, state.rating + Math.floor(Math.random() * 41) - 20);
         }
 
-        function movePrices(extraBias = 0) {
-            const totalBias = state.bias + extraBias;
-            const oreDelta = Math.floor(Math.random() * 25) - 12 + Math.round(totalBias * 0.6);
+        function movePrices() {
+            const oreDelta = Math.floor(Math.random() * 25) - 12 + Math.round(state.bias * 0.6);
             const safeOreDelta = oreDelta === 0 ? 1 : oreDelta;
-
             state.orePrice = Math.max(20, state.orePrice + safeOreDelta);
             state.gemPrice = Math.max(100, state.gemPrice + Math.floor(Math.random() * 61) - 30);
             return safeOreDelta;
         }
 
+        // Рынок
         document.getElementById('buy-ore').onclick = () => {
             if (state.gold >= state.orePrice) {
                 state.gold -= state.orePrice;
                 state.ore += 1;
+                state.cycleTrades += 1;
                 const d = movePrices();
                 randomRumor();
                 addLog(`Куплена руда за ${state.orePrice} золота. Цена изменилась на ${d > 0 ? '+' : ''}${d}.`);
@@ -273,11 +428,14 @@
 
         document.getElementById('sell-ore').onclick = () => {
             if (state.ore > 0) {
-                state.gold += state.orePrice;
+                const earned = state.orePrice + getHouseBonus();
+                state.gold += earned;
                 state.ore -= 1;
+                state.cycleTrades += 1;
+                state.cycleSales += 1;
                 const d = movePrices();
                 randomRumor();
-                addLog(`Продана руда за ${state.orePrice} золота. Цена изменилась на ${d > 0 ? '+' : ''}${d}.`);
+                addLog(`Продана руда за ${earned} золота (вкл. бонус дома). Цена изменилась на ${d > 0 ? '+' : ''}${d}.`);
                 render();
                 save();
             }
@@ -287,6 +445,7 @@
             if (state.gold >= state.gemPrice) {
                 state.gold -= state.gemPrice;
                 state.gems += 1;
+                state.cycleTrades += 1;
                 movePrices();
                 addLog(`Куплен самоцвет за ${state.gemPrice} золота.`);
                 render();
@@ -296,17 +455,22 @@
 
         document.getElementById('sell-gem').onclick = () => {
             if (state.gems > 0) {
-                state.gold += state.gemPrice;
+                const earned = state.gemPrice + getHouseBonus();
+                state.gold += earned;
                 state.gems -= 1;
+                state.cycleTrades += 1;
+                state.cycleSales += 1;
                 movePrices();
-                addLog(`Продан самоцвет за ${state.gemPrice} золота.`);
+                addLog(`Продан самоцвет за ${earned} золота (вкл. бонус дома).`);
                 render();
                 save();
             }
         };
 
+        // Арена
         function resolveDuel(playerGuess) {
-            if (state.gold < BET_AMOUNT) return;
+            const bet = getBetAmount();
+            if (state.gold < bet) return;
 
             const oldPrice = state.orePrice;
             const delta = movePrices();
@@ -315,28 +479,28 @@
 
             const playerWon = playerGuess === actualDirection;
             const rivalWon = rivalGuess === actualDirection;
+            state.cycleDuels += 1;
 
             if (playerWon) {
-                state.gold += BET_AMOUNT;
+                const reward = bet + getHouseBonus();
+                state.gold += reward;
                 state.rating += 15;
                 state.wins += 1;
+                addLog(
+                    `⚔️ Дуэль с «${state.rivalName}» (руда: ${oldPrice} → ${state.orePrice})\n` +
+                    `ПОБЕДА! +${reward} золота, +15 влияния.\n` +
+                    (rivalWon ? 'Соперник тоже угадал.' : 'Соперник ошибся.')
+                );
             } else {
-                state.gold -= BET_AMOUNT;
+                state.gold -= bet;
                 state.rating = Math.max(0, state.rating - 10);
                 state.losses += 1;
+                addLog(
+                    `⚔️ Дуэль с «${state.rivalName}» (руда: ${oldPrice} → ${state.orePrice})\n` +
+                    `Поражение. -${bet} золота, -10 влияния.\n` +
+                    (rivalWon ? 'Соперник угадал.' : 'Соперник тоже ошибся.')
+                );
             }
-
-            const dirText = actualDirection === 'up' ? '📈 Вверх' : '📉 Вниз';
-            const resultText = playerWon
-                ? `ПОБЕДА! Вы угадали (${dirText}). +${BET_AMOUNT} золота, +15 влияния.`
-                : `Поражение. Цена пошла ${dirText}. -${BET_AMOUNT} золота, -10 влияния.`;
-
-            const rivalText = rivalWon ? 'Соперник тоже угадал.' : 'Соперник ошибся.';
-
-            addLog(
-                `⚔️ Дуэль с «${state.rivalName}» (руда: ${oldPrice} → ${state.orePrice})\n` +
-                `${resultText}\n${rivalText}`
-            );
 
             randomRumor();
             rotateRival();
@@ -346,6 +510,75 @@
 
         document.getElementById('predict-up').onclick = () => resolveDuel('up');
         document.getElementById('predict-down').onclick = () => resolveDuel('down');
+
+        // Контракты
+        document.getElementById('claim-c1').onclick = () => {
+            if (!state.claimed.c1 && state.cycleTrades >= 3) {
+                state.claimed.c1 = true;
+                state.gold += 150;
+                addLog('📜 Контракт 1 выполнен: +150 золота.');
+                render();
+                save();
+            }
+        };
+
+        document.getElementById('claim-c2').onclick = () => {
+            if (!state.claimed.c2 && state.cycleDuels >= 2) {
+                state.claimed.c2 = true;
+                state.gold += 100;
+                state.rating += 20;
+                addLog('📜 Контракт 2 выполнен: +100 золота, +20 влияния.');
+                render();
+                save();
+            }
+        };
+
+        document.getElementById('claim-c3').onclick = () => {
+            if (!state.claimed.c3 && state.cycleSales >= 5) {
+                state.claimed.c3 = true;
+                state.gold += 250;
+                addLog('📜 Контракт 3 выполнен: +250 золота.');
+                render();
+                save();
+            }
+        };
+
+        document.getElementById('new-cycle').onclick = () => {
+            const allClaimed = state.claimed.c1 && state.claimed.c2 && state.claimed.c3;
+            if (!allClaimed) {
+                addLog('Сначала получите награду за все 3 текущих контракта.');
+                return;
+            }
+            state.cycleTrades = 0;
+            state.cycleDuels = 0;
+            state.cycleSales = 0;
+            state.claimed = { c1: false, c2: false, c3: false };
+            addLog('🔄 Начат новый цикл контрактов гильдии!');
+            render();
+            save();
+        };
+
+        // Гильдия
+        document.getElementById('upgrade-house').onclick = () => {
+            const cost = getHouseUpgradeCost();
+            if (state.gold >= cost) {
+                state.gold -= cost;
+                state.houseLevel += 1;
+                addLog(`🏛️ Торговый Дом улучшен до уровня ${state.houseLevel}! Бонус к доходу: +${getHouseBonus()} золота.`);
+                render();
+                save();
+            }
+        };
+
+        // Вкладки
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.onclick = () => {
+                document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                btn.classList.add('active');
+                document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+            };
+        });
 
         load();
         render();
