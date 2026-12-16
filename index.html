@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Хроники Гильдий</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+            background-color: var(--tg-theme-bg-color, #ffffff);
+            color: var(--tg-theme-text-color, #000000);
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            margin: 5px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--tg-theme-button-color, #2481cc);
+            color: var(--tg-theme-button-text-color, #ffffff);
+            cursor: pointer;
+        }
+        #market {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background-color: var(--tg-theme-secondary-bg-color, #f0f0f0);
+        }
+    </style>
+</head>
+<body>
+    <h1>🏰 Теневой Рынок</h1>
+    <p>Привет, <span id="user-name">гость</span>!</p>
+
+    <div id="market">
+        <h2>📈 Цена на руду</h2>
+        <p id="price">100</p>
+        <button onclick="buy()">Купить</button>
+        <button onclick="sell()">Продать</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        const user = tg.initDataUnsafe?.user;
+        if (user) {
+            document.getElementById('user-name').textContent = user.first_name;
+        }
+
+        let price = 100;
+        let resource = 10;
+
+        function updatePrice() {
+            price = Math.max(10, price + Math.floor(Math.random() * 41) - 20);
+            document.getElementById('price').textContent = price;
+        }
+
+        function buy() {
+            resource += 1;
+            alert(`Вы купили руду. Теперь у вас ${resource} ед.`);
+            updatePrice();
+        }
+
+        function sell() {
+            if (resource > 0) {
+                resource -= 1;
+                alert(`Вы продали руду за ${price} золота. Осталось ${resource} ед.`);
+            } else {
+                alert('У вас нет руды для продажи!');
+            }
+            updatePrice();
+        }
+    </script>
+</body>
+</html>
