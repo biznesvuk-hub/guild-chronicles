@@ -3,102 +3,104 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>CYBER TAXI 2099 — Неоновое Такси</title>
+<title>ИМПЕРИЯ: Хроники Поместий</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-  html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%;
-    overflow: hidden; background: #040611; color: #eef6ff;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  }
-  #canvas-wrap { position: fixed; inset: 0; z-index: 0; touch-action: none; }
-  #canvas-wrap canvas { display: block; width: 100% !important; height: 100% !important; }
-  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #06070f; color: #eef4ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #canvas-container { position: fixed; inset: 0; z-index: 0; touch-action: none; }
+  #canvas-container canvas { display: block; width: 100% !important; height: 100% !important; }
+  #fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
 
   #hud-top {
     position: fixed; top: 0; left: 0; right: 0; z-index: 10;
-    padding: calc(6px + env(safe-area-inset-top)) 8px 8px;
-    background: linear-gradient(180deg, rgba(3,6,18,0.92), rgba(3,6,18,0));
+    padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
+    background: linear-gradient(180deg, rgba(6,7,15,0.92), rgba(6,7,15,0));
     pointer-events: none;
   }
-  .hud-row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
-  .pill {
+  .hud-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+  .level-badge {
     pointer-events: auto;
-    background: rgba(10,16,36,0.85); border: 1px solid rgba(0,240,255,0.35);
-    border-radius: 14px; padding: 4px 9px; font-size: 11px; font-weight: 700;
-    display: flex; align-items: center; gap: 4px; backdrop-filter: blur(8px);
+    background: rgba(12,16,30,0.88); border: 1px solid rgba(255,215,0,0.45);
+    border-radius: 10px; padding: 4px 8px; display: flex; align-items: center; gap: 6px;
+    backdrop-filter: blur(8px);
+  }
+  .level-badge b { color: #ffd700; font-size: 14px; }
+  .level-badge span { font-size: 10px; color: #b8c7e8; }
+  .bars { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+  .bar-bg { height: 9px; background: rgba(15,20,36,0.9); border-radius: 4px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.08); position: relative; }
+  .bar-fill { height: 100%; transition: width 0.12s; }
+  #hp-fill { background: linear-gradient(90deg, #00ff9d, #00c6ff); }
+  #level-fill { background: linear-gradient(90deg, #ffd700, #ff7b00); }
+  .bar-txt { font-size: 9px; position: absolute; inset: 0; text-align: center; line-height: 9px;
+    color: #fff; text-shadow: 0 1px 2px #000; font-weight: 700; }
+
+  .wallet { pointer-events: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .coin-pill {
+    background: rgba(12,16,30,0.88); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 2px 7px; font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; gap: 3px; backdrop-filter: blur(8px);
     font-variant-numeric: tabular-nums;
   }
-  .pill.credits b { color: #ffd700; }
-  .pill.crystals b { color: #00f0ff; }
-  .pill.energy b { color: #00ff9d; }
-  .pill.rating b { color: #ff7aa2; }
-  .pill .sub { font-size: 9px; color: #8fa3cc; font-weight: 500; }
+  .coin-pill.gold b { color: #ffd700; }
+  .coin-pill.wood b { color: #d4a373; }
+  .coin-pill.stone b { color: #a8b0c0; }
+  .coin-pill.iron b { color: #8fb8ff; }
+  .coin-pill.food b { color: #93e05b; }
+  .coin-pill.crystal b { color: #00f0ff; }
 
-  #order-banner {
-    position: fixed; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-    z-index: 9; width: min(340px, 86vw);
-    background: rgba(10,14,30,0.82); border: 1px solid rgba(0,240,255,0.35);
-    border-radius: 12px; padding: 6px 10px; backdrop-filter: blur(8px);
-    pointer-events: none;
+  #target-pill {
+    position: fixed; top: calc(78px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    z-index: 9; width: min(320px, 76vw);
+    background: rgba(12,14,26,0.8); border: 1px solid rgba(255,42,109,0.45);
+    border-radius: 12px; padding: 4px 10px; backdrop-filter: blur(6px);
+    pointer-events: none; text-align: center;
   }
-  #order-banner.pickup { border-color: rgba(0,240,255,0.75); }
-  #order-banner.dropoff { border-color: rgba(255,0,140,0.8); }
-  .order-top { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; margin-bottom: 4px; }
-  #order-status { color: #00f0ff; }
-  #order-timer { color: #ffd700; }
-  .bar-bg { height: 7px; background: #0d1326; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }
-  #order-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #00f0ff, #00ff9d); transition: width 0.1s; }
+  #target-pill.boss { border-color: rgba(255,180,0,0.8); }
+  .target-top { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; }
+  .target-name { font-weight: 700; color: #ff7aa2; }
+  #target-pill.boss .target-name { color: #ffd166; }
+  .target-hp-bg { height: 7px; background: #101422; border-radius: 4px; overflow: hidden; }
+  #target-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a6d, #ff7b00); transition: width 0.12s; }
+  #target-pill.boss #target-hp-fill { background: linear-gradient(90deg, #ffaa00, #ff007a); }
 
-  #district-btn {
-    position: fixed; top: calc(116px + env(safe-area-inset-top)); left: 8px; z-index: 9;
-    background: rgba(10,16,36,0.85); color: #b9c9f0; border: 1px solid rgba(255,255,255,0.15);
-    border-radius: 14px; padding: 5px 9px; font-size: 10px; font-weight: 700; cursor: pointer;
-    pointer-events: auto; backdrop-filter: blur(6px);
+  #combat-fab {
+    position: fixed; right: 14px; bottom: calc(74px + env(safe-area-inset-bottom));
+    z-index: 11; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
   }
-
-  #speedo {
-    position: fixed; right: 10px; bottom: calc(128px + env(safe-area-inset-bottom)); z-index: 9;
-    background: rgba(8,12,26,0.82); border: 1px solid rgba(0,240,255,0.3);
-    border-radius: 12px; padding: 5px 9px; text-align: right; pointer-events: none;
-    backdrop-filter: blur(6px); font-variant-numeric: tabular-nums;
-  }
-  #speedo .kmh { font-size: 18px; font-weight: 900; color: #00f0ff; line-height: 1; }
-  #speedo .lbl { font-size: 9px; color: #8fa3cc; }
-  #speedo .mult { font-size: 10px; color: #ffd700; font-weight: 700; }
-
-  #steer-fabs {
-    position: fixed; left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom));
-    z-index: 12; display: flex; justify-content: space-between; align-items: flex-end;
-    pointer-events: none;
-  }
-  .steer-group { display: flex; gap: 10px; pointer-events: auto; }
+  .fab-row { display: flex; gap: 8px; align-items: center; }
   .fab {
-    width: 58px; height: 58px; border-radius: 50%;
-    border: 1px solid rgba(255,255,255,0.25); background: rgba(12,18,38,0.86);
-    color: #eef6ff; font-size: 22px; font-weight: 800; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(16,20,38,0.9); color: #eef4ff; font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; position: relative;
+    backdrop-filter: blur(8px); box-shadow: 0 4px 14px rgba(0,0,0,0.45);
   }
-  .fab:active { transform: scale(0.92); border-color: #00f0ff; }
-  #btn-nitro {
+  .fab:active { transform: scale(0.92); }
+  .fab.small { width: 38px; height: 38px; font-size: 14px; }
+  .fab.active { border-color: #00f0ff; box-shadow: 0 0 12px rgba(0,240,255,0.55); color: #00f0ff; }
+  #fab-attack {
     width: 68px; height: 68px; font-size: 26px;
-    background: radial-gradient(circle at 30% 30%, #00e5ff, #0055cc);
-    border: 2px solid rgba(160,240,255,0.8);
-    box-shadow: 0 0 22px rgba(0,220,255,0.55);
+    background: radial-gradient(circle at 30% 30%, #ff4d8d, #b8004f);
+    border: 2px solid rgba(255,180,210,0.8);
+    box-shadow: 0 0 22px rgba(255,0,110,0.55);
   }
-  #btn-nitro.active { background: radial-gradient(circle at 30% 30%, #ffd700, #ff7b00); border-color: #fff; }
+  .fab-count {
+    position: absolute; top: -2px; right: -2px; background: #00c6ff; color: #000;
+    font-size: 10px; font-weight: 800; border-radius: 10px; padding: 1px 5px;
+  }
 
   #dock {
-    position: fixed; left: 8px; right: 8px; bottom: calc(6px + env(safe-area-inset-bottom));
-    z-index: 12; display: flex; gap: 4px;
-    background: rgba(9,13,26,0.9); border: 1px solid rgba(255,255,255,0.1);
+    position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom));
+    z-index: 12; display: flex; gap: 3px;
+    background: rgba(10,13,24,0.9); border: 1px solid rgba(255,255,255,0.1);
     border-radius: 16px; padding: 4px; backdrop-filter: blur(10px);
   }
   #dock button {
-    flex: 1; background: transparent; color: #8fa3cc; border: none;
+    flex: 1; background: transparent; color: #8b97b8; border: none;
     border-radius: 12px; padding: 6px 2px; font-size: 10px; font-weight: 700; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; gap: 2px;
   }
@@ -107,41 +109,32 @@
 
   #drawer {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 15;
-    max-height: 60vh; background: rgba(7,10,22,0.96);
-    border-top: 1px solid rgba(0,240,255,0.35);
+    max-height: 62vh; background: rgba(8,11,22,0.96);
+    border-top: 1px solid rgba(0,240,255,0.3);
     border-radius: 18px 18px 0 0; backdrop-filter: blur(14px);
-    transform: translateY(106%); transition: transform 0.22s ease-out;
+    transform: translateY(105%); transition: transform 0.22s ease-out;
     display: flex; flex-direction: column;
   }
   #drawer.open { transform: translateY(0); }
-  .drawer-head {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.08);
-  }
+  .drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.08); }
   .drawer-title { font-weight: 800; font-size: 13px; color: #00f0ff; }
-  .drawer-close {
-    background: rgba(255,255,255,0.08); border: none; color: #fff;
-    width: 26px; height: 26px; border-radius: 50%; font-size: 14px; cursor: pointer;
-  }
-  .drawer-body {
-    overflow-y: auto; padding: 10px 10px calc(64px + env(safe-area-inset-bottom));
-    -webkit-overflow-scrolling: touch;
-  }
-  .pane { display: none; }
-  .pane.active { display: block; }
+  .drawer-close { background: rgba(255,255,255,0.08); border: none; color: #fff; width: 26px; height: 26px;
+    border-radius: 50%; font-size: 14px; cursor: pointer; }
+  .drawer-body { overflow-y: auto; padding: 10px 10px calc(70px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
 
-  .card {
-    background: rgba(16,21,40,0.88); border: 1px solid rgba(255,255,255,0.09);
-    border-radius: 12px; padding: 9px 10px; margin-bottom: 8px;
-  }
+  .card { background: rgba(18,22,40,0.88); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 12px; padding: 9px 10px; margin-bottom: 8px; }
   h4 { margin: 0 0 6px; font-size: 12px; color: #00f0ff; }
-  .muted { color: #8fa3cc; font-size: 10px; line-height: 1.35; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; }
+  .muted { color: #8b97b8; font-size: 10px; line-height: 1.35; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .btn {
-    border: none; border-radius: 8px; padding: 7px 9px; font-size: 11px; font-weight: 700;
-    color: #fff; background: #2b3250; cursor: pointer;
-  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    margin-bottom: 6px; font-size: 12px; }
+  .btn { border: none; border-radius: 8px; padding: 7px 9px; font-size: 11px; font-weight: 700;
+    color: #fff; background: #2b3250; cursor: pointer; }
   .btn:active { transform: scale(0.97); }
   .btn.cyan { background: linear-gradient(135deg, #00c6ff, #0072ff); }
   .btn.pink { background: linear-gradient(135deg, #ff2a6d, #a80048); }
@@ -149,30 +142,43 @@
   .btn.green { background: linear-gradient(135deg, #0ecb81, #008f5a); }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .btn.full { width: 100%; }
+  .btn.small { padding: 5px 7px; font-size: 10px; }
+
   .item-row {
     display: flex; justify-content: space-between; align-items: center; gap: 6px;
-    background: rgba(14,18,34,0.92); border: 1px solid rgba(255,255,255,0.07);
+    background: rgba(15,19,34,0.9); border: 1px solid rgba(255,255,255,0.07);
     border-radius: 8px; padding: 6px 8px; margin-bottom: 5px; font-size: 11px;
   }
+  .item-row.boss-row { border-color: rgba(255,180,0,0.4); background: rgba(30,15,5,0.85); }
+  .item-row .lvl-pill {
+    display: inline-block; background: rgba(0,240,255,0.15); color: #00f0ff;
+    padding: 1px 6px; border-radius: 8px; font-size: 10px; font-weight: 700; margin-left: 4px;
+  }
+  .cost-tag { font-size: 10px; color: #b8c7e8; display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+  .cost-tag .ok { color: #0ecb81; }
+  .cost-tag .no { color: #ff6b6b; }
   .promo-row { display: flex; gap: 6px; margin-top: 6px; }
   .promo-row input {
-    flex: 1; background: #070a16; border: 1px solid #2b3558; color: #fff;
+    flex: 1; background: #080b16; border: 1px solid #2c3658; color: #fff;
     padding: 7px 8px; border-radius: 8px; font-size: 12px; user-select: text;
   }
-  .float-txt {
-    position: fixed; font-weight: 900; font-size: 15px; color: #ffd700;
-    text-shadow: 0 2px 6px #000; animation: fl 0.8s ease-out forwards;
-    pointer-events: none; z-index: 20;
+  .log-box { max-height: 110px; overflow-y: auto; font-size: 10px; color: #8b97b8; }
+  .log-line { padding: 2px 0; border-bottom: 1px dashed rgba(255,255,255,0.06); }
+
+  .dmg-num {
+    position: fixed; font-weight: 900; font-size: 16px; color: #ff4d6d;
+    text-shadow: 0 2px 6px #000, 0 0 8px rgba(255,0,80,0.6);
+    animation: floatUp 0.85s ease-out forwards; pointer-events: none; z-index: 20;
   }
-  .float-txt.bad { color: #ff4d6d; }
-  .float-txt.cyan { color: #00f0ff; }
-  @keyframes fl {
+  .dmg-num.crit { color: #ffd700; font-size: 21px; }
+  .dmg-num.heal { color: #0ecb81; }
+  @keyframes floatUp {
     0% { transform: translateY(0) scale(0.9); opacity: 1; }
-    100% { transform: translateY(-46px) scale(1.15); opacity: 0; }
+    100% { transform: translateY(-58px) scale(1.25); opacity: 0; }
   }
   .toast {
-    position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
-    background: rgba(10,18,38,0.96); border: 1px solid #00f0ff; color: #fff;
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+    background: rgba(12,18,36,0.96); border: 1px solid #00f0ff; color: #fff;
     padding: 7px 14px; border-radius: 18px; font-size: 11px; font-weight: 700;
     z-index: 100; opacity: 0; transition: opacity 0.2s; pointer-events: none;
     max-width: 90%; text-align: center;
@@ -182,157 +188,144 @@
 </head>
 <body>
 
-<div id="canvas-wrap"></div>
-<div id="fx"></div>
+<div id="canvas-container"></div>
+<div id="fx-layer"></div>
 
 <div id="hud-top">
   <div class="hud-row">
-    <div class="pill credits">₡ <b id="hud-credits">500</b></div>
-    <div class="pill crystals">💎 <b id="hud-crystals">5</b></div>
-    <div class="pill energy">⚡ <b id="hud-energy">100</b></div>
-    <div class="pill rating">★ <b id="hud-rating">4.8</b></div>
+    <div class="level-badge">
+      <b id="hud-lvl">Ур.1/100</b>
+      <span>⚔️<span id="hud-atk">10</span> 🛡️<span id="hud-def">5</span></span>
+    </div>
+    <div class="bars">
+      <div class="bar-bg"><div id="hp-fill" class="bar-fill" style="width:100%"></div><div class="bar-txt" id="hp-txt">100/100</div></div>
+      <div class="bar-bg"><div id="level-fill" class="bar-fill" style="width:0%"></div><div class="bar-txt" id="level-txt">0/3</div></div>
+    </div>
+  </div>
+  <div class="hud-row">
+    <div class="wallet">
+      <div class="coin-pill gold">💰 <b id="hud-gold">500</b></div>
+      <div class="coin-pill wood">🪵 <b id="hud-wood">100</b></div>
+      <div class="coin-pill stone">🪨 <b id="hud-stone">50</b></div>
+      <div class="coin-pill iron">⛏️ <b id="hud-iron">20</b></div>
+      <div class="coin-pill food">🌾 <b id="hud-food">50</b></div>
+      <div class="coin-pill crystal">💎 <b id="hud-crystal">0</b></div>
+    </div>
   </div>
 </div>
 
-<div id="order-banner" class="pickup">
-  <div class="order-top">
-    <span id="order-status">Ищем пассажира...</span>
-    <span id="order-timer">--:--</span>
+<div id="target-pill">
+  <div class="target-top">
+    <span class="target-name" id="tgt-name">Разбойник</span>
+    <span id="tgt-lvl" style="color:#8b97b8">Lv.1</span>
   </div>
-  <div class="bar-bg"><div id="order-bar"></div></div>
+  <div class="target-hp-bg"><div id="target-hp-fill"></div></div>
 </div>
 
-<button id="district-btn">🌆 Район 1: Нео-Даунтаун</button>
-
-<div id="speedo">
-  <div class="kmh" id="speed-kmh">0</div>
-  <div class="lbl">км/ч</div>
-  <div class="mult" id="combo-txt">x1.0</div>
-</div>
-
-<div id="steer-fabs">
-  <div class="steer-group">
-    <button class="fab" id="btn-left">◀</button>
-    <button class="fab" id="btn-right">▶</button>
+<div id="combat-fab">
+  <div class="fab-row">
+    <button class="fab small" id="fab-potion" title="Зелье">🧪<span class="fab-count" id="potion-cnt">3</span></button>
+    <button class="fab small" id="fab-auto" title="Авто-бой">🤖</button>
   </div>
-  <button class="fab" id="btn-nitro">⚡</button>
+  <div class="fab-row">
+    <button class="fab" id="fab-attack" title="Атака">⚔️</button>
+  </div>
 </div>
 
 <div id="dock">
-  <button data-tab="garage" class="active"><span class="ic">🚕</span>Гараж</button>
-  <button data-tab="orders"><span class="ic">👤</span>Пассажиры</button>
+  <button data-tab="battle" class="active"><span class="ic">⚔️</span>Бой</button>
+  <button data-tab="estate"><span class="ic">🏰</span>Поместье</button>
+  <button data-tab="market"><span class="ic">💱</span>Рынок</button>
+  <button data-tab="hero"><span class="ic">🛡️</span>Герой</button>
   <button data-tab="shop"><span class="ic">🛒</span>Магазин</button>
-  <button data-tab="bank"><span class="ic">🏦</span>Банк/Вывод</button>
-  <button data-tab="info"><span class="ic">📜</span>Инфо</button>
 </div>
 
 <div id="drawer">
   <div class="drawer-head">
-    <span class="drawer-title" id="drawer-title">🚕 Гараж и Апгрейды</span>
+    <span class="drawer-title" id="drawer-title">⚔️ Бой и Прогресс</span>
     <button class="drawer-close" id="drawer-close">✕</button>
   </div>
   <div class="drawer-body">
-
-    <div id="pane-garage" class="pane active">
+    <div id="pane-battle" class="tab-pane active">
       <div class="card">
-        <h4>🚕 Ваше кибер-такси</h4>
-        <div class="row"><span>Модель</span><b>NeonCab X-2099</b></div>
-        <div class="row"><span>Макс. скорость</span><b id="st-maxspeed">120 км/ч</b></div>
-        <div class="row"><span>Нитро-запас</span><b id="st-nitro">100</b></div>
-        <div class="row"><span>Бонус к тарифу</span><b id="st-fare">+0%</b></div>
-        <div class="row"><span>Прочность корпуса</span><b id="st-hull">100</b></div>
+        <h4>🎯 Текущий уровень</h4>
+        <div class="row"><span>Уровень:</span><b><span id="b-lvl">1</span> / 100</b></div>
+        <div class="row"><span>Убито в уровне:</span><b><span id="b-kills">0</span> / <span id="b-goal">3</span></b></div>
+        <div class="row"><span>Тип:</span><b id="b-type">Обычный</b></div>
+        <div class="muted" id="b-reward-info">Награда за врага: 40 💰</div>
       </div>
       <div class="card">
-        <h4>⚙️ Апгрейды (за кредиты ₡)</h4>
-        <div id="upgrades-list"></div>
-      </div>
-      <div class="card">
-        <h4>🎨 Неоновая раскраска (за кристаллы 💎)</h4>
-        <div class="grid2" id="livery-list"></div>
+        <h4>📜 Журнал</h4>
+        <div class="log-box" id="log-box"></div>
       </div>
     </div>
 
-    <div id="pane-orders" class="pane">
+    <div id="pane-estate" class="tab-pane">
       <div class="card">
-        <h4>👤 Информация о заказе</h4>
-        <div class="row"><span>Пассажир</span><b id="pax-name">—</b></div>
-        <div class="row"><span>Статус</span><b id="pax-state">Ожидание</b></div>
-        <div class="row"><span>Награда</span><b id="pax-reward">—</b></div>
-        <div class="muted">Подбирайте пассажиров на голубом маяке, доставляйте на розовый маяк до истечения таймера. Не врезайтесь в грузовики и дроны.</div>
+        <h4>📈 Производство ресурсов</h4>
+        <div class="row"><span>💰 Золото:</span><b>+<span id="rate-gold">2</span>/сек</b></div>
+        <div class="row"><span>🪵 Дерево:</span><b>+<span id="rate-wood">0</span>/сек</b></div>
+        <div class="row"><span>🪨 Камень:</span><b>+<span id="rate-stone">0</span>/сек</b></div>
+        <div class="row"><span>⛏️ Железо:</span><b>+<span id="rate-iron">0</span>/сек</b></div>
+        <div class="row"><span>🌾 Еда:</span><b>+<span id="rate-food">0</span>/сек</b></div>
       </div>
       <div class="card">
-        <h4>🏆 Статистика смены</h4>
-        <div class="row"><span>Доставлено пассажиров</span><b id="st-delivered">0</b></div>
-        <div class="row"><span>Лучший комбо-множитель</span><b id="st-bestcombo">x1.0</b></div>
-        <div class="row"><span>Аварий</span><b id="st-crashes">0</b></div>
+        <h4>🏰 Постройки поместья (макс. ур. 10)</h4>
+        <div id="buildings-list"></div>
       </div>
     </div>
 
-    <div id="pane-shop" class="pane">
+    <div id="pane-market" class="tab-pane">
+      <div class="card">
+        <h4>💱 Рынок (цены меняются каждые 60 сек)</h4>
+        <div class="muted" style="margin-bottom:6px;">Покупка с наценкой 5%, продажа со скидкой 5% (улучшается Рынком).</div>
+        <div id="market-list"></div>
+      </div>
+      <div class="card">
+        <h4>🔄 Обновить цены (бесплатно, раз в 60 сек)</h4>
+        <div class="muted" id="market-timer">До следующего обновления: 60с</div>
+      </div>
+    </div>
+
+    <div id="pane-hero" class="tab-pane">
+      <div class="card">
+        <h4>⚔️ Характеристики</h4>
+        <div class="row"><span>Атака:</span><b id="h-atk">10</b></div>
+        <div class="row"><span>Защита:</span><b id="h-def">5</b></div>
+        <div class="row"><span>Макс. HP:</span><b id="h-hp">100</b></div>
+        <div class="row"><span>Бонус от Казармы:</span><b>+<span id="h-barr">0</span> ⚔️</b></div>
+        <div class="row"><span>Бонус от Стены:</span><b>+<span id="h-wall">0</span> 🛡️</b></div>
+        <div class="row"><span>Бонус от Храма:</span><b>+<span id="h-temple">0</span> HP</b></div>
+      </div>
+      <div class="card">
+        <h4>🧰 Экипировка</h4>
+        <div id="equip-list"></div>
+      </div>
+    </div>
+
+    <div id="pane-shop" class="tab-pane">
       <div class="card">
         <h4>🎁 Ежедневный бонус</h4>
-        <button class="btn gold full" id="btn-daily">Забрать бонус (+800 ₡, +2 💎, ⚡ полный бак)</button>
+        <button class="btn gold full" id="btn-daily">Забрать (+500 💰, +100 🪵, +50 🪨, +3 🧪)</button>
         <div class="muted" id="daily-info" style="margin-top:4px;"></div>
       </div>
       <div class="card">
-        <h4>🛒 Быстрые наборы за кредиты</h4>
+        <h4>🛒 Магазин экипировки</h4>
         <div id="shop-list"></div>
       </div>
       <div class="card">
-        <h4>⭐ Наборы Telegram Stars</h4>
+        <h4>⭐ Telegram Stars</h4>
         <div class="grid2">
           <button class="btn cyan" data-pack="p1">100 💎 — 50 ⭐</button>
           <button class="btn cyan" data-pack="p2">500 💎 — 200 ⭐</button>
-          <button class="btn cyan" data-pack="p3">2000 💎 — 700 ⭐</button>
-          <button class="btn gold" data-pack="vip">VIP-Таксист — 300 ⭐</button>
+          <button class="btn gold" data-pack="vip">VIP-набор</button>
         </div>
         <div class="promo-row">
-          <input id="promo-input" type="text" placeholder="Промокод: TAXI2099 / NEONDRIVE">
+          <input id="promo-input" placeholder="Промокод: IMPERIA">
           <button class="btn green" id="btn-promo">ОК</button>
         </div>
       </div>
     </div>
-
-    <div id="pane-bank" class="pane">
-      <div class="card">
-        <h4>💱 Обменник и вывод</h4>
-        <div class="row"><span>Курс вывода</span><b>1 💎 = 0.10 ₽</b></div>
-        <div class="row"><span>Баланс в рублях</span><b id="bank-rub">0.00 ₽</b></div>
-        <div class="row"><span>Мин. вывод</span><b>250.00 ₽</b></div>
-        <div class="grid2">
-          <button class="btn cyan" id="btn-crystal-rub">Обменять 10 💎 → 1 ₽</button>
-          <button class="btn gold" id="btn-withdraw">Вывести ₽ (демо)</button>
-        </div>
-        <div class="muted" style="margin-top:6px;">В демо-версии вывод фиксируется в журнале. Для реальных выплат требуется сервер, платёжный шлюз и верификация.</div>
-      </div>
-      <div class="card">
-        <h4>📜 Журнал смены</h4>
-        <div id="log-box" class="muted" style="max-height:120px; overflow-y:auto;"></div>
-      </div>
-    </div>
-
-    <div id="pane-info" class="pane">
-      <div class="card">
-        <h4>🎮 Управление</h4>
-        <div class="muted">
-          • Свайп/перетаскивание по экрану или кнопки ◀ ▶ — руль.<br>
-          • Кнопка ⚡ — нитро (тратит энергию, даёт ускорение и множитель).<br>
-          • Голубой маяк — посадка пассажира.<br>
-          • Розовый маяк — высадка и получение оплаты.<br>
-          • Избегайте красных барьеров, грузовиков и дронов.
-        </div>
-      </div>
-      <div class="card">
-        <h4>🌆 Районы города</h4>
-        <div class="muted">
-          1. Нео-Даунтаун — базовый тариф x1.0<br>
-          2. Небесные мосты — тариф x1.6<br>
-          3. Орбитальный порт — тариф x2.5<br>
-          Переключение кнопкой слева сверху.
-        </div>
-      </div>
-    </div>
-
   </div>
 </div>
 
@@ -340,901 +333,886 @@
 
 <script>
 const tg = window.Telegram.WebApp;
-try {
-  tg.ready(); tg.expand();
-  if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
-  if (tg.setHeaderColor) tg.setHeaderColor('#040611');
-  if (tg.setBackgroundColor) tg.setBackgroundColor('#040611');
-} catch (e) {}
+try { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+  if (tg.setHeaderColor) tg.setHeaderColor('#06070f');
+  if (tg.setBackgroundColor) tg.setBackgroundColor('#06070f'); } catch (e) {}
 
 const user = tg.initDataUnsafe?.user;
-const userId = user?.id || 'guest';
 const BOT_USERNAME = 'guild_chronicles_2026_bot';
-const SAVE_KEY = 'cyber_taxi_2099_v1';
-const CRYSTAL_RUB = 0.10;
-const MIN_WITHDRAW = 250;
+const SAVE_KEY = 'imperia_v13';
 
-const DISTRICTS = [
-  { name: 'Нео-Даунтаун', fog: 0x040816, road: 0x0b1024, grid: 0x00c6ff, buildingA: 0x121a38, buildingB: 0x0d142a, neon: [0x00f0ff, 0xff007a, 0xffd700], mult: 1.0 },
-  { name: 'Небесные мосты', fog: 0x0b051c, road: 0x120a26, grid: 0xaa00ff, buildingA: 0x1f103a, buildingB: 0x140a26, neon: [0xaa00ff, 0x00ffd5, 0xff2a6d], mult: 1.6 },
-  { name: 'Орбитальный порт', fog: 0x160706, road: 0x1e0c0a, grid: 0xff7b00, buildingA: 0x2c1410, buildingB: 0x1c0c0a, neon: [0xff7b00, 0xffd700, 0xff0055], mult: 2.5 },
+// ================== КОНСТАНТЫ ==================
+const RESOURCES = {
+  gold:   { name: 'Золото',   icon: '💰', base: 1 },
+  wood:   { name: 'Дерево',   icon: '🪵', base: 10 },
+  stone:  { name: 'Камень',   icon: '🪨', base: 20 },
+  iron:   { name: 'Железо',   icon: '⛏️', base: 50 },
+  food:   { name: 'Еда',      icon: '🌾', base: 8 },
+  crystal:{ name: 'Кристаллы',icon: '💎', base: 0 },
+};
+
+// type: 'prod' производство / 'buff' бонус / 'none'
+const BUILDINGS = [
+  { id:'house',    name:'🏠 Дом',           desc:'+2 💰/сек',  cost:{wood:30, stone:20},           effect:'gold',    rate:2 },
+  { id:'lumber',   name:'🌲 Лесопилка',     desc:'+1.5 🪵/сек', cost:{wood:20, stone:10},           effect:'wood',    rate:1.5 },
+  { id:'quarry',   name:'🪨 Каменоломня',   desc:'+1.0 🪨/сек', cost:{wood:40, stone:30},           effect:'stone',   rate:1 },
+  { id:'mine',     name:'⛏️ Шахта',         desc:'+0.5 ⛏️/сек', cost:{wood:60, stone:50},           effect:'iron',    rate:0.5 },
+  { id:'farm',     name:'🌾 Ферма',         desc:'+1.2 🌾/сек', cost:{wood:25, stone:15},           effect:'food',    rate:1.2 },
+  { id:'forge',    name:'⚒️ Кузница',       desc:'−5% цена заточки', cost:{wood:80, stone:60, iron:20}, effect:'forge' },
+  { id:'market',   name:'🏪 Рынок',         desc:'+8% цена продажи', cost:{wood:100, stone:80, gold:200}, effect:'market' },
+  { id:'barracks', name:'🏰 Казарма',       desc:'+5 атаки',       cost:{wood:80, stone:60, iron:30},   effect:'barracks' },
+  { id:'wall',     name:'🛡️ Стена',         desc:'+3 защиты',      cost:{stone:100, iron:40},           effect:'wall' },
+  { id:'temple',   name:'⛪ Храм',          desc:'+20 макс. HP',   cost:{wood:100, stone:80, iron:50},  effect:'temple' },
 ];
 
-const UPGRADES = [
-  { id: 'engine', name: '⚙️ Двигатель', desc: '+12% макс. скорости и разгона', base: 600 },
-  { id: 'nitro', name: '⚡ Нитро-турбина', desc: '+25 запаса энергии и мощнее ускорение', base: 500 },
-  { id: 'cabin', name: '🛋️ VIP-салон', desc: '+15% к оплате за поездку', base: 800 },
-  { id: 'hull', name: '🛡️ Броня корпуса', desc: 'Меньше урона и штрафа при аварии', base: 700 },
-];
+const EQUIP = {
+  w1: { name:'Ржавый клинок', slot:'weapon', icon:'🗡️', atk:4,  price:0 },
+  w2: { name:'Стальной меч',  slot:'weapon', icon:'⚔️', atk:20, price:1500 },
+  w3: { name:'Рунный клинок', slot:'weapon', icon:'🗡️', atk:60, price:8000 },
+  w4: { name:'Клинок Императора', slot:'weapon', icon:'🔱', atk:180, price:35000 },
+  a1: { name:'Кожаный доспех', slot:'armor', icon:'🛡️', def:3,  hp:15,  price:0 },
+  a2: { name:'Кольчуга',       slot:'armor', icon:'🤖', def:15, hp:60,  price:5000 },
+  a3: { name:'Пластинчатая броня', slot:'armor', icon:'🦾', def:45, hp:200, price:22000 },
+  a4: { name:'Броня Императора', slot:'armor', icon:'✨', def:110, hp:500, price:80000 },
+  h1: { name:'Кепка',          slot:'helmet', icon:'🧢', hp:10, price:0 },
+  h2: { name:'Шлем стража',    slot:'helmet', icon:'🥽', hp:60, price:4000 },
+  h3: { name:'Корона',         slot:'helmet', icon:'👑', hp:200, price:25000 },
+};
 
 const SHOP_ITEMS = [
-  { id: 'energy', name: '⚡ Полная зарядка', desc: 'Восстановить энергию до 100%', price: 150 },
-  { id: 'bonus', name: '💰 Чаевые-бустер', desc: 'Мгновенно +300 ₡', price: 250 },
-  { id: 'repair', name: '🔧 Экспресс-ремонт', desc: 'Сбросить штраф и поднять рейтинг', price: 200 },
+  { id:'w2', currency:'gold', price:1500 },
+  { id:'w3', currency:'gold', price:8000 },
+  { id:'w4', currency:'gold', price:35000 },
+  { id:'a2', currency:'gold', price:5000 },
+  { id:'a3', currency:'gold', price:22000 },
+  { id:'a4', currency:'gold', price:80000 },
+  { id:'h2', currency:'gold', price:4000 },
+  { id:'h3', currency:'gold', price:25000 },
+  { id:'potion', name:'🧪 Зелье', desc:'+50% HP', currency:'gold', price:300, consumable:true },
+  { id:'potion5', name:'🧪 Набор (5 шт)', desc:'+5 зелий', currency:'wood', price:15, consumable:true },
 ];
 
 const PROMOS = {
-  TAXI2099: { credits: 2500, crystals: 25, energy: 100 },
-  NEONDRIVE: { credits: 1000, crystals: 10 },
-  VIPTAXI: { crystals: 150, credits: 5000 },
+  IMPERIA: { gold: 3000, wood: 200, stone: 100, iron: 40, crystals: 5 },
+  START:   { gold: 1000, wood: 100, crystals: 2 },
+  BONUS:   { gold: 5000, food: 200 },
 };
 
-const PAX_NAMES = ['Кайро', 'Ника', 'Егор', 'Ая', 'Векс', 'Лира', 'Дрон-Курьер', 'Синтия', 'Рэй', 'Мия'];
-
+// ================== СОСТОЯНИЕ ==================
 function defaultState() {
   return {
-    credits: 500,
-    crystals: 5,
-    energy: 100,
-    maxEnergy: 100,
-    rating: 4.8,
-    district: 0,
-    livery: 0,
-    upgrades: { engine: 0, nitro: 0, cabin: 0, hull: 0 },
-    delivered: 0,
-    crashes: 0,
-    bestCombo: 1,
-    rub: 0,
+    level: 1, killsInLevel: 0, killsGoal: 3,
+    hp: 100,
+    gold: 500, wood: 100, stone: 50, iron: 20, food: 50, crystals: 0,
+    potions: 3,
+    buildings: { house: 1, lumber: 0, quarry: 0, mine: 0, farm: 0,
+                 forge: 0, market: 0, barracks: 0, wall: 0, temple: 0 },
+    equip: { weapon: 'w1', armor: 'a1', helmet: 'h1' },
+    inventory: [],
+    autoAttack: false,
+    buffs: { attackUntil: 0, goldUntil: 0 },
+    marketPrices: { wood:1, stone:1, iron:1, food:1 },
+    lastMarketUpdate: Date.now(),
+    enemy: null,
+    enemyIsBoss: false,
     lastDaily: 0,
     usedPromos: [],
     log: [],
+    lastProduction: Date.now(),
     lastSave: Date.now(),
   };
 }
 let state = defaultState();
 
-// Игровые переменные
-let carX = 0, targetCarX = 0;
-let carSpeed = 0;
-let nitroActive = false;
-let currentPassenger = null; // { name, state: 'pickup'|'dropoff', timer, maxTimer, reward, pickupZ, dropoffZ, paxMesh }
-let obstacles = [], pickups = [], buildings = [], dashes = [];
-let scoreCombo = 1;
-let invulnUntil = 0;
-let gameClock = 0;
-let nextObstacleZ = -60;
-let nextPickupSpawn = 0;
-
-// ================= УТИЛИТЫ =================
+// ================== УТИЛИТЫ ==================
 function fmt(n) {
   n = Math.floor(n);
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
-  if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K';
+  if (n >= 1e9) return (n/1e9).toFixed(2)+'B';
+  if (n >= 1e6) return (n/1e6).toFixed(2)+'M';
+  if (n >= 1e4) return (n/1e3).toFixed(1)+'K';
   return n.toLocaleString('ru-RU');
 }
-let toastT;
+let toastTimer;
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.add('show');
-  clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('show'), 2000);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
 }
 function addLog(msg) {
   const t = new Date().toLocaleTimeString('ru-RU', { hour12: false });
   state.log.unshift(`[${t}] ${msg}`);
-  if (state.log.length > 25) state.log.pop();
+  if (state.log.length > 30) state.log.pop();
   const box = document.getElementById('log-box');
-  if (box) box.innerHTML = state.log.map(l => `<div>${l}</div>`).join('');
-}
-function floatText(text, colorClass) {
-  const el = document.createElement('div');
-  el.className = 'float-txt ' + (colorClass || '');
-  el.textContent = text;
-  el.style.left = (window.innerWidth * 0.5 + (Math.random() * 80 - 40)) + 'px';
-  el.style.top = (window.innerHeight * 0.42) + 'px';
-  document.getElementById('fx').appendChild(el);
-  setTimeout(() => el.remove(), 820);
+  if (box) box.innerHTML = state.log.slice(0, 10).map(l => `<div class="log-line">${l}</div>`).join('');
 }
 
-// ================= THREE.JS =================
+// ================== СТАТЫ ==================
+function getEqTotals() {
+  let atk = 0, def = 0, hp = 0;
+  for (const slot of ['weapon','armor','helmet']) {
+    const id = state.equip[slot];
+    const it = EQUIP[id];
+    if (!it) continue;
+    atk += it.atk || 0;
+    def += it.def || 0;
+    hp += it.hp || 0;
+  }
+  return { atk, def, hp };
+}
+function getTotalAtk() {
+  const eq = getEqTotals();
+  let a = 10 + eq.atk + state.buildings.barracks * 5 + Math.floor(state.level * 0.5);
+  if (Date.now() < state.buffs.attackUntil) a *= 2;
+  return Math.floor(a);
+}
+function getTotalDef() {
+  const eq = getEqTotals();
+  return Math.floor(5 + eq.def + state.buildings.wall * 3);
+}
+function getMaxHp() {
+  const eq = getEqTotals();
+  return Math.floor(100 + eq.hp + state.buildings.temple * 20);
+}
+
+// ================== ПРОИЗВОДСТВО ==================
+function prodRate() {
+  const b = state.buildings;
+  return {
+    gold: b.house * 2,
+    wood: b.lumber * 1.5,
+    stone: b.quarry * 1.0,
+    iron: b.mine * 0.5,
+    food: b.farm * 1.2,
+  };
+}
+function tickProduction() {
+  const now = Date.now();
+  const dt = Math.min(60, (now - state.lastProduction) / 1000);
+  if (dt <= 0) return;
+  state.lastProduction = now;
+  const r = prodRate();
+  state.gold  += r.gold * dt;
+  state.wood  += r.wood * dt;
+  state.stone += r.stone * dt;
+  state.iron  += r.iron * dt;
+  state.food  += r.food * dt;
+}
+
+// ================== РЫНОК ==================
+function tickMarket() {
+  const now = Date.now();
+  if (now - state.lastMarketUpdate < 60000) return;
+  state.lastMarketUpdate = now;
+  for (const res of ['wood','stone','iron','food']) {
+    const change = 0.85 + Math.random() * 0.3;
+    state.marketPrices[res] = +change.toFixed(3);
+  }
+}
+function buyPrice(res) {
+  return Math.ceil(RESOURCES[res].base * state.marketPrices[res] * 1.05);
+}
+function sellPrice(res) {
+  const marketBonus = 1 + state.buildings.market * 0.08;
+  return Math.floor(RESOURCES[res].base * state.marketPrices[res] * 0.95 * marketBonus);
+}
+function buyResource(res, amount) {
+  const total = buyPrice(res) * amount;
+  if (state.gold < total) { toast('Мало 💰'); return; }
+  state.gold -= total;
+  state[res] += amount;
+  addLog(`💱 Куплено ${amount} ${RESOURCES[res].icon} за ${fmt(total)} 💰`);
+  updateUI();
+  save();
+}
+function sellResource(res, amount) {
+  if (state[res] < amount) { toast('Недостаточно ресурса'); return; }
+  const total = sellPrice(res) * amount;
+  state[res] -= amount;
+  state.gold += total;
+  addLog(`💱 Продано ${amount} ${RESOURCES[res].icon} за ${fmt(total)} 💰`);
+  updateUI();
+  save();
+}
+
+// ================== ПОСТРОЙКИ ==================
+function buildCost(bld, currentLevel) {
+  const cost = {};
+  for (const k of Object.keys(bld.cost)) {
+    cost[k] = Math.floor(bld.cost[k] * Math.pow(currentLevel + 1, 1.55));
+  }
+  return cost;
+}
+function canAfford(cost) {
+  for (const k of Object.keys(cost)) {
+    if ((state[k] || 0) < cost[k]) return false;
+  }
+  return true;
+}
+function upgradeBuilding(id) {
+  const bld = BUILDINGS.find(b => b.id === id);
+  if (!bld) return;
+  const cur = state.buildings[id] || 0;
+  if (cur >= 10) { toast('Максимум 10 ур.'); return; }
+  const cost = buildCost(bld, cur);
+  if (!canAfford(cost)) { toast('Не хватает ресурсов'); return; }
+  for (const k of Object.keys(cost)) state[k] -= cost[k];
+  state.buildings[id] = cur + 1;
+  addLog(`🏰 ${bld.name} → ур. ${cur + 1}`);
+  toast(`${bld.name} ур. ${cur + 1}!`);
+  renderBuildings();
+  updatePlayerVisual();
+  updateUI();
+  save();
+}
+
+// ================== БОЙ ==================
+function spawnEnemy() {
+  const lvl = state.level;
+  const isBoss = (lvl % 10 === 0);
+  const hpMult = isBoss ? 3 : 1;
+  const baseHp = Math.floor(60 + lvl * 18 + Math.pow(lvl, 1.3) * 8);
+  const maxHp = Math.floor(baseHp * hpMult);
+  state.enemyIsBoss = isBoss;
+  state.enemy = {
+    name: isBoss ? '👹 Босс Уровня ' + lvl : getEnemyName(lvl),
+    hp: maxHp, maxHp,
+    atk: Math.floor((8 + lvl * 1.8) * (isBoss ? 1.5 : 1)),
+    def: Math.floor((2 + lvl * 1.2) * (isBoss ? 1.3 : 1)),
+    rewardGold: Math.floor((25 + lvl * 15) * (isBoss ? 5 : 1)),
+    rewardRes: isBoss ? 5 : 1,
+    isBoss,
+  };
+  rebuildEnemyMesh();
+}
+
+function getEnemyName(lvl) {
+  const tiers = ['Разбойник','Наёмник','Лучник','Копейщик','Мечник','Рыцарь','Ветеран','Стражник','Тёмный маг','Инквизитор'];
+  return tiers[Math.floor((lvl - 1) / 10) % tiers.length] + ' ур.' + lvl;
+}
+
+function playerAttack() {
+  if (state.hp <= 0 || !state.enemy || state.enemy.hp <= 0) return;
+  const atk = getTotalAtk();
+  let dmg = Math.max(1, atk - Math.floor(state.enemy.def * 0.5));
+  const crit = Math.random() < 0.12;
+  if (crit) dmg = Math.floor(dmg * 1.5);
+  state.enemy.hp -= dmg;
+
+  attackAnim = 0.34;
+  enemyFlash = 0.24;
+  camShake = Math.max(camShake, 0.1);
+  showDmg(dmg, crit ? 'crit' : '');
+
+  if (state.enemy.hp <= 0) onEnemyKilled();
+  updateUI();
+}
+
+function onEnemyKilled() {
+  const e = state.enemy;
+  const goldMult = Date.now() < state.buffs.goldUntil ? 2 : 1;
+  const gold = Math.floor(e.rewardGold * goldMult);
+  state.gold += gold;
+  state.wood += Math.floor(Math.random() * e.rewardRes * 2) + 1;
+  state.stone += Math.floor(Math.random() * e.rewardRes) + (e.isBoss ? 3 : 0);
+  state.iron += Math.floor(Math.random() * e.rewardRes * 0.5);
+  state.food += Math.floor(Math.random() * e.rewardRes * 2) + 1;
+  if (e.isBoss) state.crystals += 2;
+
+  addLog(`💀 ${e.name} побеждён: +${gold} 💰${e.isBoss ? ', +2 💎' : ''}`);
+
+  state.killsInLevel += 1;
+  if (state.killsInLevel >= state.killsGoal) {
+    if (state.level >= 100) {
+      addLog('🏆 ВЫ ПОБЕДИЛИ! Все 100 уровней пройдены!');
+      toast('🏆 Империя построена! Все 100 уровней!');
+      state.level = 100;
+      state.killsInLevel = 0;
+      state.killsGoal = 999;
+    } else {
+      state.level += 1;
+      state.killsInLevel = 0;
+      state.killsGoal = (state.level % 10 === 0) ? 5 : 3;
+      addLog(`⬆️ Уровень ${state.level}!`);
+      toast(`Уровень ${state.level}!`);
+    }
+  }
+  spawnEnemy();
+  updateUI();
+  save();
+}
+
+function enemyAttack() {
+  if (state.hp <= 0 || !state.enemy || state.enemy.hp <= 0) return;
+  enemyAttackAnim = 0.34;
+  const dmg = Math.max(1, Math.floor(state.enemy.atk - getTotalDef() * 0.5));
+  state.hp -= dmg;
+  camShake = Math.max(camShake, 0.14);
+  addLog(`${state.enemy.name} → ${dmg} урона`);
+  if (state.hp <= 0) {
+    state.hp = 0;
+    const lost = Math.floor(state.gold * 0.08);
+    state.gold = Math.max(0, state.gold - lost);
+    addLog(`💀 Поражение! Потеряно ${fmt(lost)} 💰.`);
+    toast('Вы повержены!');
+    setTimeout(() => {
+      state.hp = getMaxHp();
+      if (state.enemy) state.enemy.hp = state.enemy.maxHp;
+      addLog('❤️ Возрождение.');
+      updateUI(); save();
+    }, 1800);
+  }
+  updateUI();
+}
+
+function usePotion() {
+  if (state.hp <= 0) { toast('Повержен'); return; }
+  if (state.potions <= 0) { toast('Нет зелий'); return; }
+  const maxHp = getMaxHp();
+  if (state.hp >= maxHp) { toast('HP полное'); return; }
+  state.potions -= 1;
+  state.hp = Math.min(maxHp, state.hp + maxHp * 0.5);
+  showDmg(Math.floor(maxHp * 0.5), 'heal');
+  addLog('🧪 Зелье +50% HP');
+  updateUI(); save();
+}
+
+// ================== THREE.JS ==================
 let scene, camera, renderer, clock;
-let carGroup, carLights = [], carThruster;
-let driverMesh, backPassengerMesh;
-let rainPoints;
+let playerGroup, enemyGroup, enemyParts, playerParts;
+let buildingMeshes = {};
+let attackAnim = 0, enemyAttackAnim = 0, enemyFlash = 0, camShake = 0;
 
-function buildHumanoid(opts) {
+function makeLimb(rTop, rBot, len, mat, radial = 10) {
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: opts.skin || 0xe8bfa0, roughness: 0.55 });
-  const clothMat = new THREE.MeshStandardMaterial({ color: opts.cloth || 0x2a3a6a, roughness: 0.6, emissive: opts.clothGlow || 0x000000, emissiveIntensity: 0.4 });
-  const visorMat = new THREE.MeshStandardMaterial({ color: opts.visor || 0x00f0ff, emissive: opts.visor || 0x00f0ff, emissiveIntensity: 1.4 });
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.22), clothMat);
-  torso.position.y = 0.43;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), skinMat);
-  head.position.y = 0.78;
-  head.scale.set(0.95, 1.08, 0.95);
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.05), visorMat);
-  visor.position.set(0, 0.79, 0.125);
-
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.38, 0.1), clothMat);
-  armL.position.set(-0.23, 0.44, 0.02);
-  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.38, 0.1), clothMat);
-  armR.position.set(0.23, 0.44, 0.02);
-
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.14), new THREE.MeshStandardMaterial({ color: 0x1a2238 }));
-  legL.position.set(-0.1, 0.16, 0);
-  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.14), new THREE.MeshStandardMaterial({ color: 0x1a2238 }));
-  legR.position.set(0.1, 0.16, 0);
-
-  g.add(torso, head, visor, armL, armR, legL, legR);
+  const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, radial), mat);
+  cyl.position.y = -len / 2; cyl.castShadow = true;
+  const botCap = new THREE.Mesh(new THREE.SphereGeometry(rBot, radial, 6), mat);
+  botCap.position.y = -len;
+  g.add(cyl, botCap);
   return g;
 }
 
-function buildCar(liveryIdx) {
+function buildHumanoid(cfg) {
   const g = new THREE.Group();
-  const colors = [0xffd700, 0x00f0ff, 0xff2a6d, 0x00ff9d, 0xaa00ff];
-  const mainColor = colors[liveryIdx % colors.length];
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: mainColor, emissive: mainColor, emissiveIntensity: 0.35,
-    roughness: 0.28, metalness: 0.82
-  });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0d1222, roughness: 0.45, metalness: 0.6 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x66ddff, transparent: true, opacity: 0.42, roughness: 0.1, metalness: 0.9 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin || 0xf0c098, roughness: 0.55 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hair || 0x2b1b12, roughness: 0.75 });
+  const clothMat = new THREE.MeshStandardMaterial({ color: cfg.cloth || 0x2b4c7e, roughness: 0.6, metalness: 0.15 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: cfg.pants || 0x1d263b, roughness: 0.7 });
+  const bootsMat = new THREE.MeshStandardMaterial({ color: cfg.boots || 0x261910, roughness: 0.65 });
+  const armorMat = new THREE.MeshStandardMaterial({ color: cfg.armorColor || 0x7a5434, roughness: 0.4, metalness: cfg.armorMetal ?? 0.4 });
 
-  // Корпус
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.38, 3.1), bodyMat);
-  chassis.position.y = 0.42;
-  g.add(chassis);
+  const root = new THREE.Group();
+  g.add(root);
+  if (cfg.scale && cfg.scale !== 1) g.scale.setScalar(cfg.scale);
 
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.16, 0.85), bodyMat);
-  hood.position.set(0, 0.66, 1.05);
-  g.add(hood);
+  const pelvis = new THREE.Group();
+  pelvis.position.y = 0.92;
+  root.add(pelvis);
+  pelvis.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.16, 10), pantsMat));
 
-  // Кабина со стеклом
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.46, 1.45), glassMat);
-  cabin.position.set(0, 0.82, -0.15);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.08, 1.35), bodyMat);
-  roof.position.set(0, 1.08, -0.15);
-  g.add(cabin, roof);
-
-  // Шасси / антиграв-подушки
-  for (const x of [-0.62, 0.62]) {
-    for (const z of [-0.95, 0.95]) {
-      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.16, 10), darkMat);
-      pod.rotation.x = Math.PI / 2;
-      pod.position.set(x, 0.22, z);
-      const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 6, 16), new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 1.5 }));
-      glowRing.position.set(x, 0.14, z);
-      glowRing.rotation.x = Math.PI / 2;
-      g.add(pod, glowRing);
-    }
+  function buildLeg(side) {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.105, -0.04, 0);
+    pelvis.add(hip);
+    hip.add(makeLimb(0.085, 0.07, 0.40, pantsMat));
+    const knee = new THREE.Group(); knee.position.y = -0.40; hip.add(knee);
+    knee.add(makeLimb(0.07, 0.055, 0.38, pantsMat));
+    const boot = new THREE.Group(); boot.position.y = -0.38; knee.add(boot);
+    boot.add(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.07, 0.16, 8), bootsMat));
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.09, 0.25), bootsMat);
+    foot.position.set(0, -0.03, 0.06); boot.add(foot);
+    return { hip, knee };
   }
+  const legL = buildLeg(-1);
+  const legR = buildLeg(1);
 
-  // Фары и задние огни
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x00f0ff, emissiveIntensity: 2 });
-  const tailMat = new THREE.MeshStandardMaterial({ color: 0xff0044, emissive: 0xff0044, emissiveIntensity: 2 });
-  const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.06), headMat); hl.position.set(-0.45, 0.56, 1.56);
-  const hr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.06), headMat); hr.position.set(0.45, 0.56, 1.56);
-  const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.06), tailMat); tl.position.set(-0.45, 0.56, -1.56);
-  const tr = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.06), tailMat); tr.position.set(0.45, 0.56, -1.56);
-  g.add(hl, hr, tl, tr);
+  const torso = new THREE.Group();
+  torso.position.y = 0.08; pelvis.add(torso);
+  const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.18, 10), clothMat);
+  waist.position.y = 0.06; torso.add(waist);
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.16, 0.36, 12), armorMat);
+  chest.position.y = 0.32; chest.scale.z = 0.78; torso.add(chest);
+  torso.userData.chest = chest;
 
-  // Неоновая вывеска TAXI на крыше
-  const signBox = new THREE.Mesh(
-    new THREE.BoxGeometry(0.62, 0.16, 0.26),
-    new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffd700, emissiveIntensity: 1.5 })
-  );
-  signBox.position.set(0, 1.24, -0.1);
-  g.add(signBox);
+  const shoulderL = new THREE.Group(); shoulderL.position.set(-0.245, 0.48, 0); torso.add(shoulderL);
+  const shoulderR = new THREE.Group(); shoulderR.position.set(0.245, 0.48, 0); torso.add(shoulderR);
+  shoulderL.add(new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 6), armorMat));
+  shoulderR.add(new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 6), armorMat));
 
-  // Водитель (человек) на переднем сиденье
-  const driver = buildHumanoid({ skin: 0xf0c098, cloth: 0x1d4ed8, visor: 0x00f0ff });
-  driver.scale.set(0.72, 0.72, 0.72);
-  driver.position.set(-0.26, 0.56, 0.15);
-  g.add(driver);
+  function buildArm(shoulder, side) {
+    const upper = makeLimb(0.06, 0.052, 0.28, clothMat);
+    upper.rotation.z = side * 0.12; shoulder.add(upper);
+    const elbow = new THREE.Group(); elbow.position.y = -0.28; upper.add(elbow);
+    elbow.add(makeLimb(0.052, 0.045, 0.26, armorMat));
+    const hand = new THREE.Group(); hand.position.y = -0.26; elbow.add(hand);
+    hand.add(new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), skinMat));
+    return { shoulder, upper, elbow, hand };
+  }
+  const armL = buildArm(shoulderL, -1);
+  const armR = buildArm(shoulderR, 1);
 
-  // Пассажир на заднем сиденье (появляется при подборе)
-  const backPax = buildHumanoid({ skin: 0xffd5b0, cloth: 0x8a2be2, visor: 0xff2a6d });
-  backPax.scale.set(0.68, 0.68, 0.68);
-  backPax.position.set(0.16, 0.54, -0.45);
-  backPax.visible = false;
-  g.add(backPax);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 8), skinMat);
+  neck.position.y = 0.55; torso.add(neck);
 
-  // Задний двигатель-сопло
-  const thruster = new THREE.Mesh(
-    new THREE.ConeGeometry(0.22, 0.8, 8),
-    new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.75 })
-  );
-  thruster.rotation.x = -Math.PI / 2;
-  thruster.position.set(0, 0.42, -1.9);
-  g.add(thruster);
+  const headGroup = new THREE.Group();
+  headGroup.position.y = 0.70; torso.add(headGroup);
+  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 10), skinMat);
+  headMesh.scale.set(0.92, 1.1, 0.96); headGroup.add(headMesh);
 
-  g.userData = { bodyMat, backPax, thruster, driver };
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: cfg.eyeColor || 0x111111 });
+  const eyeGeo = new THREE.SphereGeometry(0.024, 6, 6);
+  const pupilGeo = new THREE.SphereGeometry(0.012, 5, 5);
+  for (const s of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat); eye.position.set(s * 0.048, 0.025, 0.118); headGroup.add(eye);
+    const pup = new THREE.Mesh(pupilGeo, pupilMat); pup.position.set(s * 0.048, 0.025, 0.136); headGroup.add(pup);
+  }
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.01, 0.012), new THREE.MeshStandardMaterial({ color: 0x7a3b3b }));
+  mouth.position.set(0, -0.058, 0.126); headGroup.add(mouth);
+
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.142, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+  hairCap.position.y = 0.018; hairCap.scale.set(0.95, 1.08, 0.98); headGroup.add(hairCap);
+
+  const helmetGroup = new THREE.Group(); headGroup.add(helmetGroup);
+  const weaponAnchor = new THREE.Group(); weaponAnchor.position.set(0, -0.06, 0.04); armR.hand.add(weaponAnchor);
+
+  g.userData = {
+    root, pelvis, torso, headGroup, helmetGroup, hairGroup: hairCap,
+    legL, legR, armL, armR, weaponAnchor,
+    clothMat, armorMat, pantsMat, bootsMat, skinMat, hairMat
+  };
   return g;
 }
 
-function buildCity() {
-  const d = DISTRICTS[state.district];
-  scene.background = new THREE.Color(d.fog);
-  scene.fog = new THREE.Fog(d.fog, 24, 95);
+function setWeapon(anchor, id, enemyType) {
+  while (anchor.children.length) anchor.remove(anchor.children[0]);
+  const glow = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1, roughness: 0.25, metalness: 0.8 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xb8c4d8, roughness: 0.3, metalness: 0.85 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.8 });
 
-  // Освещение
-  scene.add(new THREE.AmbientLight(0x8aa2ff, 0.65));
-  const dir = new THREE.DirectionalLight(0xffffff, 0.9);
-  dir.position.set(6, 14, 8);
-  scene.add(dir);
-  const neonLight1 = new THREE.PointLight(d.neon[0], 1.8, 40);
-  neonLight1.position.set(-6, 6, -10);
-  scene.add(neonLight1);
-  const neonLight2 = new THREE.PointLight(d.neon[1], 1.8, 40);
-  neonLight2.position.set(6, 6, -20);
-  scene.add(neonLight2);
-
-  // Шоссе (3 полосы)
-  const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 240),
-    new THREE.MeshStandardMaterial({ color: d.road, roughness: 0.55, metalness: 0.45 })
-  );
-  road.rotation.x = -Math.PI / 2;
-  road.position.z = -80;
-  scene.add(road);
-
-  // Неоновые бордюры
-  for (const x of [-7.1, 7.1]) {
-    const rail = new THREE.Mesh(
-      new THREE.BoxGeometry(0.25, 0.28, 220),
-      new THREE.MeshStandardMaterial({ color: d.neon[0], emissive: d.neon[0], emissiveIntensity: 1.4 })
-    );
-    rail.position.set(x, 0.15, -70);
-    scene.add(rail);
+  if (enemyType === 'boss') {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 8), wood);
+    shaft.position.y = 0.9;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.06), glow(0xff2a6d));
+    blade.position.set(0.15, 1.2, 0);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.1), glow(0xffd700));
+    guard.position.y = 0.05;
+    anchor.add(shaft, blade, guard);
+    return;
   }
-
-  // Разметка полос
-  for (let i = 0; i < 44; i++) {
-    for (const x of [-2.35, 2.35]) {
-      const dash = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.14, 3.2),
-        new THREE.MeshBasicMaterial({ color: d.neon[0], transparent: true, opacity: 0.7 })
-      );
-      dash.rotation.x = -Math.PI / 2;
-      dash.position.set(x, 0.02, -i * 6);
-      scene.add(dash);
-      dashes.push(dash);
-    }
+  if (enemyType) {
+    const club = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.85, 6), wood);
+    club.position.y = 0.42;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 4), steel);
+    spike.position.y = 0.85;
+    anchor.add(club, spike);
+    return;
   }
-
-  // Здания по бокам
-  for (let i = 0; i < 36; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const h = 8 + Math.random() * 22;
-    const w = 3.2 + Math.random() * 2.5;
-    const bMat = new THREE.MeshStandardMaterial({
-      color: side < 0 ? d.buildingA : d.buildingB,
-      roughness: 0.6, metalness: 0.4
-    });
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), bMat);
-    b.position.set(side * (9.5 + Math.random() * 4), h / 2, -i * 8 - 10);
-    scene.add(b);
-
-    // Неоновая полоса на здании
-    const stripColor = d.neon[i % d.neon.length];
-    const strip = new THREE.Mesh(
-      new THREE.BoxGeometry(w * 0.7, 0.25, 0.15),
-      new THREE.MeshStandardMaterial({ color: stripColor, emissive: stripColor, emissiveIntensity: 1.4 })
-    );
-    strip.position.set(b.position.x, h * (0.45 + Math.random() * 0.4), b.position.z + w / 2 + 0.08);
-    scene.add(strip);
-    buildings.push(b, strip);
+  if (id === 'w2') {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.075, 1.15, 0.035), steel); b.position.y = 0.6;
+    const gd = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.07), glow(0x00c6ff)); gd.position.y = 0.02;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.22, 6), wood); h.position.y = -0.1;
+    anchor.add(b, gd, h);
+  } else if (id === 'w3') {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.25, 0.04), glow(0xaa00ff)); b.position.y = 0.65;
+    const gd = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.08), glow(0xffd700)); gd.position.y = 0.02;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.24, 6), wood); h.position.y = -0.1;
+    anchor.add(b, gd, h);
+  } else if (id === 'w4') {
+    const blade = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glow(0xffffff)); blade.scale.set(0.55, 2.4, 0.28); blade.position.y = 0.72;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.24, 6), glow(0x00f0ff)); h.position.y = -0.08;
+    anchor.add(blade, h);
+  } else {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.82, 0.035), new THREE.MeshStandardMaterial({ color: 0x9b8570, metalness: 0.5, roughness: 0.5 })); b.position.y = 0.45;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.22, 6), wood); h.position.y = -0.08;
+    anchor.add(b, h);
   }
+}
 
-  // Дождь / частицы
-  const pGeo = new THREE.BufferGeometry();
-  const pCount = 140;
-  const pos = new Float32Array(pCount * 3);
-  for (let i = 0; i < pCount; i++) {
-    pos[i * 3] = (Math.random() - 0.5) * 24;
-    pos[i * 3 + 1] = 0.5 + Math.random() * 8;
-    pos[i * 3 + 2] = -Math.random() * 90;
+function updatePlayerVisual() {
+  if (!playerGroup || !playerParts) return;
+  const p = playerParts;
+  if (state.equip.armor === 'a4') { p.armorMat.color.setHex(0xf5f7ff); p.armorMat.metalness = 0.85; }
+  else if (state.equip.armor === 'a3') { p.armorMat.color.setHex(0xd4a017); p.armorMat.metalness = 0.8; }
+  else if (state.equip.armor === 'a2') { p.armorMat.color.setHex(0x3f51b5); p.armorMat.metalness = 0.7; }
+  else { p.armorMat.color.setHex(0x7a5434); p.armorMat.metalness = 0.25; }
+
+  while (p.helmetGroup.children.length) p.helmetGroup.remove(p.helmetGroup.children[0]);
+  if (state.equip.helmet === 'h2') {
+    const m = new THREE.MeshStandardMaterial({ color: 0x8899aa, metalness: 0.8, roughness: 0.3 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8, 0, Math.PI*2, 0, Math.PI*0.55), m);
+    dome.position.y = 0.02; p.helmetGroup.add(dome);
+  } else if (state.equip.helmet === 'h3') {
+    const m = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.6, metalness: 0.9, roughness: 0.2 });
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 8, 18), m);
+    band.rotation.x = Math.PI/2; band.position.y = 0.075; p.helmetGroup.add(band);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.135, 0.1, 6, 1, true), m);
+    crown.position.y = 0.135; p.helmetGroup.add(crown);
   }
-  pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  rainPoints = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x88ddff, size: 0.09, transparent: true, opacity: 0.65 }));
-  scene.add(rainPoints);
+  setWeapon(p.weaponAnchor, state.equip.weapon);
+}
+
+function rebuildEnemyMesh() {
+  if (enemyGroup) { scene.remove(enemyGroup); enemyGroup = null; }
+  const isBoss = state.enemyIsBoss;
+  const cfg = isBoss
+    ? { scale: 1.45, skin: 0x9aa0b0, hair: 0x111, cloth: 0x2a0814, armorColor: 0x3a1020, armorMetal: 0.85, eyeColor: 0xff2a2a }
+    : { skin: 0xd6a47a, hair: 0x4a3020, cloth: 0x5c4328, armorColor: 0x8b6a4a, eyeColor: 0xff4d6d };
+  enemyGroup = buildHumanoid(cfg);
+  enemyParts = enemyGroup.userData;
+  enemyGroup.position.set(isBoss ? 1.55 : 1.4, 0, 0);
+  enemyGroup.rotation.y = -Math.PI * 0.62;
+  scene.add(enemyGroup);
+  setWeapon(enemyParts.weaponAnchor, null, isBoss ? 'boss' : 'grunt');
+}
+
+// Здания поместья в фоне
+function buildEstate() {
+  const configs = [
+    { id:'house',    x:-7,   z:-8,    color:0x8b6b4a, roof:0x9c2a1a },
+    { id:'lumber',   x:-5,   z:-8.5,  color:0x4a3820, roof:0x2a5c2a },
+    { id:'quarry',   x:-3,   z:-9,    color:0x808080, roof:0x555555 },
+    { id:'mine',     x:-1,   z:-9.2,  color:0x3a3a3a, roof:0x222222 },
+    { id:'farm',     x:1,    z:-9.2,  color:0x7a8c4a, roof:0x5a7a2a },
+    { id:'forge',    x:3,    z:-9,    color:0x5a5a5a, roof:0xb04040 },
+    { id:'market',   x:5,    z:-8.5,  color:0xb08060, roof:0x9c1a1a },
+    { id:'barracks', x:7,    z:-8,    color:0x5a5a6a, roof:0x7a1a1a },
+    { id:'wall',     x:-9,   z:-6,    color:0x666,    roof:0x444 },
+    { id:'temple',   x:9,    z:-6,    color:0xd4c88a, roof:0xc0a020 },
+  ];
+  for (const c of configs) {
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.7 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: c.roof, roughness: 0.6 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.3), bodyMat);
+    base.position.y = 0.5; base.castShadow = true; g.add(base);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.85, 4), roofMat);
+    roof.position.y = 1.42; roof.rotation.y = Math.PI/4; roof.castShadow = true; g.add(roof);
+    g.position.set(c.x, 0, c.z);
+    g.userData = { buildingId: c.id, roofMat, baseMat: bodyMat, roof };
+    scene.add(g);
+    buildingMeshes[c.id] = g;
+  }
+  updateBuildingsVisual();
+}
+function updateBuildingsVisual() {
+  for (const id of Object.keys(buildingMeshes)) {
+    const lvl = state.buildings[id] || 0;
+    const g = buildingMeshes[id];
+    const s = lvl === 0 ? 0.3 : (0.85 + lvl * 0.09);
+    g.scale.setScalar(s);
+    g.visible = true;
+    const rm = g.userData.roofMat;
+    if (lvl === 0) { rm.color.setHex(0x222222); rm.emissive = new THREE.Color(0x000000); }
+    else if (lvl >= 8) { rm.emissive = new THREE.Color(rm.color); rm.emissiveIntensity = 0.4; }
+  }
 }
 
 function initThree() {
-  const wrap = document.getElementById('canvas-wrap');
+  const container = document.getElementById('canvas-container');
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 160);
-  camera.position.set(0, 3.3, 6.4);
-  camera.lookAt(0, 0.8, -5);
+  scene.background = new THREE.Color(0x04050c);
+  scene.fog = new THREE.Fog(0x04050c, 12, 32);
+
+  camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 80);
+  camera.position.set(0, 3.6, 9.5);
+  camera.lookAt(0, 1.1, -2);
 
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  wrap.appendChild(renderer.domElement);
+  renderer.shadowMap.enabled = true;
+  container.appendChild(renderer.domElement);
 
-  buildCity();
+  scene.add(new THREE.AmbientLight(0x8899ff, 0.55));
+  const dir = new THREE.DirectionalLight(0xffffff, 0.95);
+  dir.position.set(4, 12, 6); dir.castShadow = true; scene.add(dir);
+  const c1 = new THREE.PointLight(0x00f0ff, 1.4, 16); c1.position.set(-4, 3, 2); scene.add(c1);
+  const c2 = new THREE.PointLight(0xff007a, 1.3, 16); c2.position.set(4, 3, -2); scene.add(c2);
 
-  carGroup = buildCar(state.livery);
-  carGroup.position.set(0, 0, 2);
-  scene.add(carGroup);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 30),
+    new THREE.MeshStandardMaterial({ color: 0x0a0f1a, roughness: 0.9, metalness: 0.15 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const grid = new THREE.GridHelper(40, 40, 0x1f2a44, 0x131a2c);
+  grid.position.y = 0.01; scene.add(grid);
+
+  buildEstate();
+
+  playerGroup = buildHumanoid({ skin: 0xf0c098, hair: 0x2b1b12, cloth: 0x2b4c7e });
+  playerParts = playerGroup.userData;
+  playerGroup.position.set(-1.4, 0, 0);
+  playerGroup.rotation.y = Math.PI * 0.36;
+  scene.add(playerGroup);
+  updatePlayerVisual();
+
+  spawnEnemy();
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
-
   clock = new THREE.Clock();
   animate();
 }
 
-function rebuildCityForDistrict() {
-  // Просто перекрашиваем туман и перезагружаем сцену-окружение проще: обновляем свет/цвета
-  const d = DISTRICTS[state.district];
-  scene.background = new THREE.Color(d.fog);
-  scene.fog.color = new THREE.Color(d.fog);
-  document.getElementById('district-btn').textContent = `🌆 Район ${state.district + 1}: ${d.name}`;
+function worldToScreen(v) {
+  const vec = v.clone().project(camera);
+  return { x: (vec.x * 0.5 + 0.5) * window.innerWidth, y: (-vec.y * 0.5 + 0.5) * window.innerHeight };
 }
-
-// ================= ИГРОВЫЕ ОБЪЕКТЫ =================
-function spawnObstacle() {
-  const lane = Math.floor(Math.random() * 3) - 1; // -1, 0, 1
-  const x = lane * 2.35;
-  const type = Math.random() < 0.5 ? 'truck' : (Math.random() < 0.5 ? 'drone' : 'barrier');
-  const g = new THREE.Group();
-
-  if (type === 'truck') {
-    const cab = new THREE.Mesh(
-      new THREE.BoxGeometry(1.9, 1.6, 3.6),
-      new THREE.MeshStandardMaterial({ color: 0x2a3352, roughness: 0.4, metalness: 0.7 })
-    );
-    cab.position.y = 1.0;
-    const tail = new THREE.Mesh(
-      new THREE.BoxGeometry(1.7, 0.22, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff0000, emissiveIntensity: 1.8 })
-    );
-    tail.position.set(0, 0.85, 1.84);
-    g.add(cab, tail);
-  } else if (type === 'drone') {
-    const core = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.55, 0),
-      new THREE.MeshStandardMaterial({ color: 0xff007a, emissive: 0xaa0044, emissiveIntensity: 1.2 })
-    );
-    core.position.y = 1.5;
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.8, 0.06, 6, 18),
-      new THREE.MeshStandardMaterial({ color: 0xff2a6d, emissive: 0xff2a6d, emissiveIntensity: 1.5 })
-    );
-    ring.position.y = 1.5;
-    ring.rotation.x = Math.PI / 2;
-    g.add(core, ring);
-  } else {
-    const bar = new THREE.Mesh(
-      new THREE.BoxGeometry(1.7, 0.9, 0.35),
-      new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0x660000, emissiveIntensity: 1.2 })
-    );
-    bar.position.y = 0.55;
-    g.add(bar);
-  }
-
-  g.position.set(x, 0, -95);
-  scene.add(g);
-  obstacles.push({ mesh: g, type, x });
-}
-
-function spawnPickupCoin() {
-  const lane = Math.floor(Math.random() * 3) - 1;
-  const x = lane * 2.35;
-  const g = new THREE.Group();
-  const coin = new THREE.Mesh(
-    new THREE.TorusGeometry(0.42, 0.12, 8, 18),
-    new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xffaa00, emissiveIntensity: 1.4, metalness: 0.9, roughness: 0.2 })
-  );
-  coin.position.y = 1.1;
-  coin.rotation.y = Math.PI / 2;
-  g.add(coin);
-  g.position.set(x, 0, -95);
-  scene.add(g);
-  pickups.push({ mesh: g, type: 'credit', x });
-}
-
-function spawnEnergyOrb() {
-  const lane = Math.floor(Math.random() * 3) - 1;
-  const x = lane * 2.35;
-  const g = new THREE.Group();
-  const orb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 10, 10),
-    new THREE.MeshStandardMaterial({ color: 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 1.6 })
-  );
-  orb.position.y = 1.1;
-  g.add(orb);
-  g.position.set(x, 0, -95);
-  scene.add(g);
-  pickups.push({ mesh: g, type: 'energy', x });
-}
-
-function spawnPassengerGate(zPos) {
-  const lane = Math.floor(Math.random() * 3) - 1;
-  const x = lane * 2.35;
-  const g = new THREE.Group();
-
-  // Голубой маяк-кольцо
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1.45, 0.12, 10, 28),
-    new THREE.MeshStandardMaterial({ color: 0x00f0ff, emissive: 0x00f0ff, emissiveIntensity: 1.8 })
-  );
-  ring.position.y = 1.6;
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.9, 1.1, 3.2, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
-  );
-  beam.position.y = 1.6;
-
-  // Пассажир-человек на площадке
-  const pax = buildHumanoid({ skin: 0xffd6b0, cloth: 0x6a2c91, visor: 0x00f0ff });
-  pax.position.set(0, 0.02, 0);
-  pax.scale.setScalar(1.15);
-
-  g.add(ring, beam, pax);
-  g.position.set(x, 0, zPos);
-  scene.add(g);
-
-  const paxName = PAX_NAMES[Math.floor(Math.random() * PAX_NAMES.length)];
-  const reward = Math.floor((120 + Math.random() * 90) * DISTRICTS[state.district].mult * (1 + state.upgrades.cabin * 0.15));
-
-  currentPassenger = {
-    name: paxName,
-    state: 'pickup',
-    timer: 40,
-    maxTimer: 40,
-    reward,
-    x,
-    pickupZ: zPos,
-    dropoffZ: zPos - 140,
-    pickupMesh: g,
-    dropoffMesh: null
-  };
-}
-
-function spawnDropoffGate(passenger) {
-  const lane = Math.floor(Math.random() * 3) - 1;
-  const x = lane * 2.35;
-  const g = new THREE.Group();
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1.5, 0.13, 10, 28),
-    new THREE.MeshStandardMaterial({ color: 0xff2a8a, emissive: 0xff007a, emissiveIntensity: 1.9 })
-  );
-  ring.position.y = 1.6;
-  const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.95, 1.15, 3.2, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xff2a8a, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
-  );
-  beam.position.y = 1.6;
-  g.add(ring, beam);
-  g.position.set(x, 0, passenger.dropoffZ);
-  scene.add(g);
-  passenger.dropoffMesh = g;
-  passenger.x = x;
-}
-
-// ================= УПРАВЛЕНИЕ =================
-let keyLeft = false, keyRight = false;
-let pointerDragging = false, lastPointerX = 0;
-
-function setupControls() {
-  const btnL = document.getElementById('btn-left');
-  const btnR = document.getElementById('btn-right');
-  const btnN = document.getElementById('btn-nitro');
-
-  const startL = (e) => { e.preventDefault(); keyLeft = true; };
-  const endL = (e) => { e.preventDefault(); keyLeft = false; };
-  const startR = (e) => { e.preventDefault(); keyRight = true; };
-  const endR = (e) => { e.preventDefault(); keyRight = false; };
-
-  btnL.addEventListener('pointerdown', startL);
-  btnL.addEventListener('pointerup', endL);
-  btnL.addEventListener('pointerleave', endL);
-  btnL.addEventListener('pointercancel', endL);
-
-  btnR.addEventListener('pointerdown', startR);
-  btnR.addEventListener('pointerup', endR);
-  btnR.addEventListener('pointerleave', endR);
-  btnR.addEventListener('pointercancel', endR);
-
-  const startN = (e) => { e.preventDefault(); if (state.energy > 2) nitroActive = true; btnN.classList.add('active'); };
-  const endN = (e) => { e.preventDefault(); nitroActive = false; btnN.classList.remove('active'); };
-  btnN.addEventListener('pointerdown', startN);
-  btnN.addEventListener('pointerup', endN);
-  btnN.addEventListener('pointerleave', endN);
-  btnN.addEventListener('pointercancel', endN);
-
-  const canvas = renderer.domElement;
-  canvas.addEventListener('pointerdown', (e) => {
-    if (document.getElementById('drawer').classList.contains('open')) return;
-    pointerDragging = true;
-    lastPointerX = e.clientX;
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (!pointerDragging) return;
-    const dx = e.clientX - lastPointerX;
-    lastPointerX = e.clientX;
-    targetCarX = Math.max(-5.2, Math.min(5.2, targetCarX + dx * 0.02));
-  });
-  const stopDrag = () => { pointerDragging = false; };
-  canvas.addEventListener('pointerup', stopDrag);
-  canvas.addEventListener('pointercancel', stopDrag);
-
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyLeft = true;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyRight = true;
-    if (e.key === ' ' || e.key === 'Shift') {
-      if (state.energy > 2) { nitroActive = true; btnN.classList.add('active'); }
-    }
-  });
-  window.addEventListener('keyup', (e) => {
-    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keyLeft = false;
-    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyRight = false;
-    if (e.key === ' ' || e.key === 'Shift') { nitroActive = false; btnN.classList.remove('active'); }
-  });
-}
-
-// ================= ЦИКЛ ИГРЫ =================
-let lastObstacleSpawn = 0;
-let lastPickupSpawn = 0;
-
-function updateGameplay(dt) {
-  gameClock += dt;
-
-  // Макс скорость от апгрейда
-  const baseMax = (34 + state.upgrades.engine * 4.5) * (1 + state.district * 0.08);
-  const nitroMult = nitroActive ? 1.55 : 1;
-  const targetSpeed = baseMax * nitroMult;
-
-  carSpeed += (targetSpeed - carSpeed) * Math.min(1, dt * 2.5);
-  if (nitroActive && state.energy > 0) {
-    state.energy = Math.max(0, state.energy - dt * 16);
-    if (state.energy <= 0) { nitroActive = false; document.getElementById('btn-nitro').classList.remove('active'); }
-  } else if (!nitroActive) {
-    state.energy = Math.min(state.maxEnergy, state.energy + dt * 5);
-  }
-
-  // Руль
-  const steerSpeed = 8.5;
-  if (keyLeft) targetCarX = Math.max(-5.2, targetCarX - steerSpeed * dt);
-  if (keyRight) targetCarX = Math.min(5.2, targetCarX + steerSpeed * dt);
-  carX += (targetCarX - carX) * Math.min(1, dt * 9);
-
-  carGroup.position.x = carX;
-  carGroup.rotation.z = THREE.MathUtils.lerp(carGroup.rotation.z, (targetCarX - carX) * -0.14, dt * 8);
-  carGroup.rotation.x = -0.02 + Math.sin(gameClock * 9) * 0.005;
-
-  // Сопло
-  if (carGroup.userData.thruster) {
-    const s = nitroActive ? 1.7 : 0.85;
-    carGroup.userData.thruster.scale.set(s, s, s + Math.random() * 0.3);
-    carGroup.userData.thruster.material.color.setHex(nitroActive ? 0xffd700 : 0x00f0ff);
-  }
-
-  // Движение мира
-  const moveZ = carSpeed * dt;
-
-  // Разметка
-  for (const dash of dashes) {
-    dash.position.z += moveZ;
-    if (dash.position.z > 8) dash.position.z -= 264;
-  }
-
-  // Здания
-  for (const b of buildings) {
-    b.position.z += moveZ;
-    if (b.position.z > 20) b.position.z -= 288;
-  }
-
-  // Дождь
-  if (rainPoints) {
-    const pos = rainPoints.geometry.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      let z = pos.getZ(i) + moveZ * 0.9;
-      if (z > 10) z -= 95;
-      pos.setZ(i, z);
-    }
-    pos.needsUpdate = true;
-  }
-
-  // Спавн препятствий и бонусов
-  if (gameClock - lastObstacleSpawn > 1.15) {
-    lastObstacleSpawn = gameClock;
-    if (Math.random() < 0.72) spawnObstacle();
-  }
-  if (gameClock - lastPickupSpawn > 1.8) {
-    lastPickupSpawn = gameClock;
-    if (Math.random() < 0.65) {
-      if (Math.random() < 0.72) spawnPickupCoin();
-      else spawnEnergyOrb();
-    }
-  }
-
-  // Обновление препятствий
-  for (let i = obstacles.length - 1; i >= 0; i--) {
-    const o = obstacles[i];
-    o.mesh.position.z += moveZ;
-    if (o.mesh.position.z > 12) {
-      scene.remove(o.mesh);
-      obstacles.splice(i, 1);
-      continue;
-    }
-    // Коллизия
-    if (Date.now() > invulnUntil && Math.abs(o.mesh.position.z - 2) < 1.9 && Math.abs(o.x - carX) < 1.25) {
-      invulnUntil = Date.now() + 1600;
-      state.crashes += 1;
-      scoreCombo = 1;
-      const hullFactor = Math.max(0.35, 1 - state.upgrades.hull * 0.1);
-      const penalty = Math.floor(45 * hullFactor);
-      state.credits = Math.max(0, state.credits - penalty);
-      state.rating = Math.max(1, +(state.rating - 0.1).toFixed(1));
-      floatText('-' + penalty + ' ₡ АВАРИЯ', 'bad');
-      addLog(`💥 Авария с ${o.type}! -${penalty} ₡`);
-      toast('💥 Авария!');
-      scene.remove(o.mesh);
-      obstacles.splice(i, 1);
-    }
-  }
-
-  // Бонусы на дороге
-  for (let i = pickups.length - 1; i >= 0; i--) {
-    const p = pickups[i];
-    p.mesh.position.z += moveZ;
-    if (p.mesh.children[0]) p.mesh.children[0].rotation.z += dt * 3;
-    if (p.mesh.position.z > 12) {
-      scene.remove(p.mesh);
-      pickups.splice(i, 1);
-      continue;
-    }
-    if (Math.abs(p.mesh.position.z - 2) < 1.6 && Math.abs(p.x - carX) < 1.2) {
-      if (p.type === 'credit') {
-        const gain = Math.floor(35 * DISTRICTS[state.district].mult * scoreCombo);
-        state.credits += gain;
-        floatText('+' + gain + ' ₡');
-      } else {
-        state.energy = Math.min(state.maxEnergy, state.energy + 28);
-        floatText('+28 ⚡', 'cyan');
-      }
-      scene.remove(p.mesh);
-      pickups.splice(i, 1);
-    }
-  }
-
-  // Пассажир и заказы
-  if (!currentPassenger) {
-    nextPickupSpawn -= dt;
-    if (nextPickupSpawn <= 0) {
-      spawnPassengerGate(-82);
-      nextPickupSpawn = 2.5;
-    }
-  } else {
-    const p = currentPassenger;
-    p.timer -= dt;
-    if (p.state === 'pickup') {
-      if (p.pickupMesh) {
-        p.pickupMesh.position.z += moveZ;
-        p.pickupMesh.rotation.y += dt * 0.8;
-        if (Math.abs(p.pickupMesh.position.z - 2) < 1.8 && Math.abs(p.x - carX) < 1.35) {
-          // Пассажир сел!
-          scene.remove(p.pickupMesh);
-          p.pickupMesh = null;
-          p.state = 'dropoff';
-          p.timer = 52;
-          p.maxTimer = 52;
-          if (carGroup.userData.backPax) carGroup.userData.backPax.visible = true;
-          addLog(`👤 Пассажир ${p.name} сел в такси. Везём к розовому маяку!`);
-          toast(`Пассажир ${p.name} в салоне!`);
-          spawnDropoffGate(p);
-        } else if (p.pickupMesh.position.z > 14) {
-          // Пропустили пассажира
-          scene.remove(p.pickupMesh);
-          currentPassenger = null;
-          nextPickupSpawn = 1.2;
-        }
-      }
-    } else if (p.state === 'dropoff') {
-      if (p.dropoffMesh) {
-        p.dropoffMesh.position.z += moveZ;
-        p.dropoffMesh.rotation.y -= dt * 0.9;
-        if (Math.abs(p.dropoffMesh.position.z - 2) < 2.0 && Math.abs(p.x - carX) < 1.45) {
-          // Доставлен!
-          const comboBonus = Math.floor(p.reward * scoreCombo);
-          state.credits += comboBonus;
-          state.delivered += 1;
-          state.rating = Math.min(5.0, +(state.rating + 0.05).toFixed(2));
-          scoreCombo = Math.min(3.0, +(scoreCombo + 0.15).toFixed(2));
-          if (scoreCombo > state.bestCombo) state.bestCombo = scoreCombo;
-          state.crystals += (Math.random() < 0.35 ? 1 : 0);
-          floatText('+' + comboBonus + ' ₡ ДОСТАВЛЕН', 'cyan');
-          addLog(`✅ Доставлен ${p.name}: +${comboBonus} ₡`);
-          toast(`✅ Заказ выполнен: +${comboBonus} ₡`);
-          scene.remove(p.dropoffMesh);
-          p.dropoffMesh = null;
-          if (carGroup.userData.backPax) carGroup.userData.backPax.visible = false;
-          currentPassenger = null;
-          nextPickupSpawn = 1.5;
-        } else if (p.dropoffMesh.position.z > 14) {
-          // Не успели/проехали мимо
-          addLog(`⏰ Не доставили ${p.name} вовремя.`);
-          toast('⏰ Пассажир вышел недовольным');
-          state.rating = Math.max(1, +(state.rating - 0.15).toFixed(1));
-          if (carGroup.userData.backPax) carGroup.userData.backPax.visible = false;
-          scene.remove(p.dropoffMesh);
-          currentPassenger = null;
-          nextPickupSpawn = 1.5;
-        }
-      }
-    }
-
-    if (currentPassenger && currentPassenger.timer <= 0) {
-      addLog(`⏰ Время вышло для ${currentPassenger.name}`);
-      toast('⏰ Время вышло!');
-      if (currentPassenger.pickupMesh) scene.remove(currentPassenger.pickupMesh);
-      if (currentPassenger.dropoffMesh) scene.remove(currentPassenger.dropoffMesh);
-      if (carGroup.userData.backPax) carGroup.userData.backPax.visible = false;
-      currentPassenger = null;
-      scoreCombo = 1;
-      nextPickupSpawn = 1.5;
-    }
-  }
-
-  // Камера следует за такси
-  const camTargetX = carX * 0.45;
-  camera.position.x += (camTargetX - camera.position.x) * Math.min(1, dt * 5);
-  camera.position.z = nitroActive ? 6.9 : 6.4;
-  camera.lookAt(carX * 0.3, 0.85, -5);
+function showDmg(amount, type) {
+  if (!enemyGroup) return;
+  const p = worldToScreen(new THREE.Vector3(enemyGroup.position.x, enemyGroup.position.y + 2.25, enemyGroup.position.z));
+  const el = document.createElement('div');
+  el.className = 'dmg-num ' + (type || '');
+  el.textContent = (type === 'heal' ? '+' : '-') + amount;
+  el.style.left = (p.x + (Math.random()*44-22)) + 'px';
+  el.style.top = (p.y - 8) + 'px';
+  document.getElementById('fx-layer').appendChild(el);
+  setTimeout(() => el.remove(), 850);
 }
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, clock.getDelta());
-  updateGameplay(dt);
-  renderer.render(scene, camera);
-  if (Date.now() - lastUIUpdate > 90) {
-    lastUIUpdate = Date.now();
-    updateUI();
+  const dt = clock.getDelta();
+  const t = clock.elapsedTime;
+
+  if (playerGroup && playerParts) {
+    const p = playerParts;
+    playerGroup.position.y = Math.sin(t * 2.1) * 0.018;
+    p.torso.rotation.x = 0.04 + Math.sin(t * 2.1) * 0.02;
+    p.armL.upper.rotation.x = 0.15 + Math.sin(t * 2.1) * 0.04;
+    if (attackAnim > 0) {
+      attackAnim = Math.max(0, attackAnim - dt);
+      const prog = 1 - attackAnim / 0.34;
+      const sw = Math.sin(prog * Math.PI);
+      p.torso.rotation.y = -sw * 0.55;
+      p.armR.shoulder.rotation.x = -sw * 1.9;
+      playerGroup.position.z = -sw * 0.45;
+      playerGroup.position.x = -1.4 + sw * 0.55;
+    } else {
+      p.torso.rotation.y = 0;
+      p.armR.shoulder.rotation.x = 0;
+      playerGroup.position.z = 0;
+      playerGroup.position.x = -1.4;
+    }
   }
-  saveThrottled();
-}
-let lastUIUpdate = 0;
 
-// ================= UI =================
-function updateUI() {
-  document.getElementById('hud-credits').textContent = fmt(state.credits);
-  document.getElementById('hud-crystals').textContent = fmt(state.crystals);
-  document.getElementById('hud-energy').textContent = Math.floor(state.energy) + '%';
-  document.getElementById('hud-rating').textContent = state.rating.toFixed(1);
+  if (enemyGroup && enemyParts) {
+    const e = enemyParts;
+    enemyGroup.position.y = Math.sin(t * 1.8 + 1) * 0.018;
+    if (enemyAttackAnim > 0) {
+      enemyAttackAnim = Math.max(0, enemyAttackAnim - dt);
+      const prog = 1 - enemyAttackAnim / 0.34;
+      const sw = Math.sin(prog * Math.PI);
+      e.torso.rotation.y = sw * 0.5;
+      e.armR.shoulder.rotation.x = -sw * 1.8;
+      enemyGroup.position.x = 1.4 - sw * 0.5;
+    } else {
+      e.torso.rotation.y = 0;
+      e.armR.shoulder.rotation.x = -0.25 + Math.sin(t * 1.8 + 1) * 0.05;
+      enemyGroup.position.x = state.enemyIsBoss ? 1.55 : 1.4;
+    }
+    if (enemyFlash > 0) {
+      enemyFlash = Math.max(0, enemyFlash - dt);
+      const f = enemyFlash / 0.24;
+      enemyGroup.scale.setScalar((state.enemyIsBoss ? 1.45 : 1) + f * 0.05);
+      e.armorMat.emissive.setHex(0xff2a6d);
+      e.armorMat.emissiveIntensity = f * 1.6;
+    } else {
+      enemyGroup.scale.setScalar(state.enemyIsBoss ? 1.45 : 1);
+      e.armorMat.emissiveIntensity = 0;
+    }
+  }
 
-  const kmh = Math.floor(carSpeed * 3.1);
-  document.getElementById('speed-kmh').textContent = kmh;
-  document.getElementById('combo-txt').textContent = 'x' + scoreCombo.toFixed(1);
-
-  const banner = document.getElementById('order-banner');
-  const statusEl = document.getElementById('order-status');
-  const timerEl = document.getElementById('order-timer');
-  const barEl = document.getElementById('order-bar');
-
-  if (!currentPassenger) {
-    banner.className = 'pickup';
-    statusEl.textContent = '🔎 Ищем пассажира на голубом маяке...';
-    timerEl.textContent = '--:--';
-    barEl.style.width = '100%';
-  } else if (currentPassenger.state === 'pickup') {
-    banner.className = 'pickup';
-    statusEl.textContent = `🟦 Подобрать: ${currentPassenger.name}`;
-    timerEl.textContent = Math.max(0, Math.ceil(currentPassenger.timer)) + 'с';
-    barEl.style.width = Math.max(0, (currentPassenger.timer / currentPassenger.maxTimer) * 100) + '%';
+  if (camShake > 0) {
+    camShake = Math.max(0, camShake - dt);
+    camera.position.x = (Math.random()-0.5) * camShake * 0.35;
+    camera.position.y = 3.6 + (Math.random()-0.5) * camShake * 0.25;
   } else {
-    banner.className = 'dropoff';
-    statusEl.textContent = `🟪 Доставить: ${currentPassenger.name}`;
-    timerEl.textContent = Math.max(0, Math.ceil(currentPassenger.timer)) + 'с';
-    barEl.style.width = Math.max(0, (currentPassenger.timer / currentPassenger.maxTimer) * 100) + '%';
-    barEl.style.background = 'linear-gradient(90deg, #ff2a8a, #ffd700)';
+    camera.position.x = 0;
+    camera.position.y = 3.6;
+  }
+  camera.lookAt(0, 1.1, -2);
+  renderer.render(scene, camera);
+}
+
+// ================== UI ==================
+function updateUI() {
+  const maxHp = getMaxHp();
+  if (state.hp > maxHp) state.hp = maxHp;
+  document.getElementById('hud-lvl').textContent = `Ур.${state.level}/100`;
+  document.getElementById('hud-atk').textContent = getTotalAtk();
+  document.getElementById('hud-def').textContent = getTotalDef();
+  document.getElementById('hp-fill').style.width = Math.max(0, Math.min(100, (state.hp / maxHp) * 100)) + '%';
+  document.getElementById('hp-txt').textContent = `${Math.max(0, Math.floor(state.hp))}/${maxHp}`;
+  const prog = state.killsGoal > 0 ? Math.min(100, state.killsInLevel / state.killsGoal * 100) : 100;
+  document.getElementById('level-fill').style.width = prog + '%';
+  document.getElementById('level-txt').textContent = state.killsGoal >= 999 ? 'MAX' : `${state.killsInLevel}/${state.killsGoal}`;
+
+  document.getElementById('hud-gold').textContent = fmt(state.gold);
+  document.getElementById('hud-wood').textContent = fmt(state.wood);
+  document.getElementById('hud-stone').textContent = fmt(state.stone);
+  document.getElementById('hud-iron').textContent = fmt(state.iron);
+  document.getElementById('hud-food').textContent = fmt(state.food);
+  document.getElementById('hud-crystal').textContent = fmt(state.crystals);
+
+  const tp = document.getElementById('target-pill');
+  tp.classList.toggle('boss', state.enemyIsBoss);
+  if (state.enemy) {
+    document.getElementById('tgt-name').textContent = state.enemy.name;
+    document.getElementById('tgt-lvl').textContent = 'Lv.' + state.level;
+    document.getElementById('target-hp-fill').style.width = Math.max(0, (state.enemy.hp / state.enemy.maxHp) * 100) + '%';
   }
 
-  document.getElementById('st-maxspeed').textContent = Math.floor((34 + state.upgrades.engine * 4.5) * 3.1) + ' км/ч';
-  document.getElementById('st-nitro').textContent = state.maxEnergy;
-  document.getElementById('st-fare').textContent = '+' + (state.upgrades.cabin * 15) + '%';
-  document.getElementById('st-hull').textContent = 100 + state.upgrades.hull * 25;
+  document.getElementById('potion-cnt').textContent = state.potions;
+  document.getElementById('fab-auto').classList.toggle('active', state.autoAttack);
 
-  document.getElementById('pax-name').textContent = currentPassenger ? currentPassenger.name : '—';
-  document.getElementById('pax-state').textContent = !currentPassenger ? 'Ожидание' : (currentPassenger.state === 'pickup' ? 'Ждёт на маяке' : 'В салоне');
-  document.getElementById('pax-reward').textContent = currentPassenger ? (currentPassenger.reward + ' ₡') : '—';
-  document.getElementById('st-delivered').textContent = state.delivered;
-  document.getElementById('st-bestcombo').textContent = 'x' + state.bestCombo.toFixed(1);
-  document.getElementById('st-crashes').textContent = state.crashes;
+  // Боевая вкладка
+  document.getElementById('b-lvl').textContent = state.level;
+  document.getElementById('b-kills').textContent = state.killsInLevel;
+  document.getElementById('b-goal').textContent = state.killsGoal >= 999 ? '∞' : state.killsGoal;
+  document.getElementById('b-type').textContent = state.enemyIsBoss ? '👹 Босс' : 'Обычный';
+  if (state.enemy) {
+    document.getElementById('b-reward-info').textContent =
+      `Награда: ${fmt(state.enemy.rewardGold)} 💰${state.enemy.isBoss ? ', +2 💎' : ''}`;
+  }
 
-  document.getElementById('bank-rub').textContent = state.rub.toFixed(2) + ' ₽';
+  // Производство
+  const r = prodRate();
+  document.getElementById('rate-gold').textContent = r.gold.toFixed(1);
+  document.getElementById('rate-wood').textContent = r.wood.toFixed(1);
+  document.getElementById('rate-stone').textContent = r.stone.toFixed(1);
+  document.getElementById('rate-iron').textContent = r.iron.toFixed(1);
+  document.getElementById('rate-food').textContent = r.food.toFixed(1);
 
+  // Герой
+  document.getElementById('h-atk').textContent = getTotalAtk();
+  document.getElementById('h-def').textContent = getTotalDef();
+  document.getElementById('h-hp').textContent = maxHp;
+  document.getElementById('h-barr').textContent = state.buildings.barracks * 5;
+  document.getElementById('h-wall').textContent = state.buildings.wall * 3;
+  document.getElementById('h-temple').textContent = state.buildings.temple * 20;
+
+  // Ежедневка
   const ready = Date.now() - state.lastDaily >= 86400000;
   const dbtn = document.getElementById('btn-daily');
   dbtn.disabled = !ready;
-  dbtn.textContent = ready ? 'Забрать бонус (+800 ₡, +2 💎, ⚡)' : `⏳ Через ${Math.ceil((86400000 - (Date.now() - state.lastDaily)) / 3600000)} ч`;
+  dbtn.textContent = ready
+    ? 'Забрать (+500 💰, +100 🪵, +50 🪨, +3 🧪)'
+    : `⏳ Через ${Math.ceil((86400000 - (Date.now() - state.lastDaily)) / 3600000)} ч`;
+
+  // Таймер рынка
+  const mt = Math.ceil((60000 - (Date.now() - state.lastMarketUpdate)) / 1000);
+  const mtel = document.getElementById('market-timer');
+  if (mtel) mtel.textContent = `До следующего обновления: ${Math.max(0, mt)}с`;
 }
 
-function renderGarage() {
-  const ul = document.getElementById('upgrades-list');
-  ul.innerHTML = UPGRADES.map(u => {
-    const lvl = state.upgrades[u.id] || 0;
-    const cost = Math.floor(u.base * Math.pow(1.6, lvl));
+function renderBuildings() {
+  const el = document.getElementById('buildings-list');
+  el.innerHTML = BUILDINGS.map(b => {
+    const cur = state.buildings[b.id] || 0;
+    const cost = buildCost(b, cur);
+    const costHtml = Object.keys(cost).map(k => {
+      const ok = (state[k] || 0) >= cost[k];
+      return `<span class="${ok ? 'ok' : 'no'}">${RESOURCES[k]?.icon || k} ${fmt(cost[k])}</span>`;
+    }).join(' ');
     return `<div class="item-row">
-      <div><b>${u.name} <span style="color:#00f0ff">Ур.${lvl}</span></b><div class="muted">${u.desc}</div></div>
-      <button class="btn cyan" data-upg="${u.id}" ${state.credits < cost ? 'disabled' : ''}>${fmt(cost)} ₡</button>
+      <div>
+        <b>${b.name}<span class="lvl-pill">${cur}/10</span></b>
+        <div class="muted">${b.desc} × ${cur}</div>
+        <div class="cost-tag">${cur >= 10 ? '✅ Максимум' : costHtml}</div>
+      </div>
+      <button class="btn ${canAfford(cost) && cur < 10 ? 'cyan' : ''}" data-build="${b.id}" ${cur >= 10 ? 'disabled' : ''}>
+        ${cur === 0 ? 'Построить' : (cur >= 10 ? 'MAX' : 'Улучшить')}
+      </button>
     </div>`;
   }).join('');
+}
 
-  const liv = document.getElementById('livery-list');
-  const names = ['Золото', 'Неон-циан', 'Магента', 'Кислотный', 'Фиолет'];
-  liv.innerHTML = names.map((n, i) => {
-    const active = state.livery === i;
-    return `<button class="btn ${active ? 'gold' : 'cyan'}" data-livery="${i}">${active ? '✅ ' : ''}${n} (10 💎)</button>`;
+function renderMarket() {
+  const el = document.getElementById('market-list');
+  const list = ['wood','stone','iron','food'];
+  el.innerHTML = list.map(res => {
+    const info = RESOURCES[res];
+    const bp = buyPrice(res);
+    const sp = sellPrice(res);
+    const mult = state.marketPrices[res];
+    const trend = mult > 1.08 ? '📈' : (mult < 0.92 ? '📉' : '➡️');
+    return `<div class="item-row">
+      <div>
+        <b>${info.icon} ${info.name}</b>
+        <div class="muted">Цена: ×${mult.toFixed(2)} ${trend} · У вас: ${fmt(state[res])}</div>
+        <div class="muted" style="font-size:10px;">Купить: ${bp} 💰 / Продать: ${sp} 💰</div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:3px;">
+        <button class="btn cyan small" data-buy-res="${res}" data-amount="1">Купить 1</button>
+        <button class="btn cyan small" data-buy-res="${res}" data-amount="10">Купить 10</button>
+        <button class="btn pink small" data-sell-res="${res}" data-amount="10">Продать 10</button>
+      </div>
+    </div>`;
   }).join('');
+}
+
+function renderEquip() {
+  const el = document.getElementById('equip-list');
+  const slots = { weapon:'Оружие', armor:'Броня', helmet:'Шлем' };
+  let html = '';
+  for (const slot of Object.keys(slots)) {
+    const id = state.equip[slot];
+    const it = EQUIP[id];
+    if (it) {
+      html += `<div class="item-row">
+        <div><b>${it.icon} ${it.name}</b><div class="muted">${slots[slot]}: ${it.atk ? 'АТК +' + it.atk + ' ' : ''}${it.def ? 'ЗАЩ +' + it.def + ' ' : ''}${it.hp ? 'HP +' + it.hp : ''}</div></div>
+      </div>`;
+    } else {
+      html += `<div class="item-row"><div class="muted">${slots[slot]}: пусто</div></div>`;
+    }
+  }
+  const eq = getEqTotals();
+  html += `<div class="muted" style="margin-top:6px;">Бонусы от экипировки: ⚔️ +${eq.atk}, 🛡️ +${eq.def}, ❤️ +${eq.hp}</div>`;
+  el.innerHTML = html;
 }
 
 function renderShop() {
   const el = document.getElementById('shop-list');
-  el.innerHTML = SHOP_ITEMS.map(it => `<div class="item-row">
-    <div><b>${it.name}</b><div class="muted">${it.desc}</div></div>
-    <button class="btn gold" data-buy="${it.id}" ${state.credits < it.price ? 'disabled' : ''}>${it.price} ₡</button>
-  </div>`).join('');
+  el.innerHTML = SHOP_ITEMS.map(it => {
+    const def = it.name ? it : EQUIP[it.id];
+    if (!def) return '';
+    const cur = it.currency === 'gold' ? '💰' : '🪵';
+    const owned = !it.consumable && state.inventory.includes(it.id);
+    return `<div class="item-row">
+      <div><b>${it.name || (def.icon + ' ' + def.name)}</b><div class="muted">${it.desc || ((def.atk ? 'АТК +' + def.atk + ' ' : '') + (def.def ? 'ЗАЩ +' + def.def + ' ' : '') + (def.hp ? 'HP +' + def.hp : ''))}</div></div>
+      <button class="btn cyan" data-shop="${it.id}" ${owned ? 'disabled' : ''}>${owned ? 'Куплено' : it.price + ' ' + cur}</button>
+    </div>`;
+  }).join('');
 }
 
-// ================= ДЕЙСТВИЯ =================
-function buyUpgrade(id) {
-  const u = UPGRADES.find(x => x.id === id);
-  if (!u) return;
-  const lvl = state.upgrades[id] || 0;
-  const cost = Math.floor(u.base * Math.pow(1.6, lvl));
-  if (state.credits < cost) { toast('Мало кредитов'); return; }
-  state.credits -= cost;
-  state.upgrades[id] = lvl + 1;
-  if (id === 'nitro') state.maxEnergy = 100 + (lvl + 1) * 25;
-  addLog(`⚙️ Апгрейд ${u.name} до ур.${lvl + 1}`);
-  toast(`${u.name} улучшен!`);
-  renderGarage(); updateUI(); save();
-}
-
-function setLivery(idx) {
-  if (state.livery === idx) return;
-  if (state.crystals < 10) { toast('Нужно 10 💎'); return; }
-  state.crystals -= 10;
-  state.livery = idx;
-  const colors = [0xffd700, 0x00f0ff, 0xff2a6d, 0x00ff9d, 0xaa00ff];
-  const c = colors[idx % colors.length];
-  if (carGroup && carGroup.userData.bodyMat) {
-    carGroup.userData.bodyMat.color.setHex(c);
-    carGroup.userData.bodyMat.emissive.setHex(c);
-  }
-  toast('Раскраска изменена!');
-  renderGarage(); updateUI(); save();
-}
-
-function buyShop(id) {
+function buyShopItem(id) {
   const it = SHOP_ITEMS.find(x => x.id === id);
-  if (!it || state.credits < it.price) return;
-  state.credits -= it.price;
-  if (id === 'energy') state.energy = state.maxEnergy;
-  if (id === 'bonus') state.credits += 300;
-  if (id === 'repair') state.rating = Math.min(5.0, +(state.rating + 0.2).toFixed(1));
-  toast(`${it.name} куплено!`);
-  addLog(`🛒 Куплено: ${it.name}`);
-  updateUI(); save();
+  if (!it) return;
+  if (!it.consumable && state.inventory.includes(it.id)) { toast('Уже есть'); return; }
+  if (it.currency === 'gold') {
+    if (state.gold < it.price) { toast('Мало 💰'); return; }
+    state.gold -= it.price;
+  } else {
+    if (state.wood < it.price) { toast('Мало 🪵'); return; }
+    state.wood -= it.price;
+  }
+  if (it.consumable) {
+    if (it.id === 'potion') state.potions += 1;
+    if (it.id === 'potion5') state.potions += 5;
+  } else {
+    state.inventory.push(it.id);
+    const def = EQUIP[it.id];
+    state.equip[def.slot] = it.id;
+    updatePlayerVisual();
+  }
+  addLog(`🛒 Куплено: ${it.name || EQUIP[it.id].name}`);
+  toast('Куплено!');
+  renderShop(); renderEquip(); updateUI(); save();
 }
 
 function applyPromo() {
@@ -1244,9 +1222,10 @@ function applyPromo() {
   if (state.usedPromos.includes(code)) { toast('Уже использован'); return; }
   const p = PROMOS[code];
   if (!p) { toast('Неверный промокод'); return; }
-  if (p.credits) state.credits += p.credits;
-  if (p.crystals) state.crystals += p.crystals;
-  if (p.energy) state.energy = state.maxEnergy;
+  for (const k of Object.keys(p)) {
+    if (k === 'crystals') state.crystals += p[k];
+    else state[k] = (state[k] || 0) + p[k];
+  }
   state.usedPromos.push(code);
   inp.value = '';
   addLog(`🎟️ Промокод ${code} активирован`);
@@ -1254,7 +1233,7 @@ function applyPromo() {
   updateUI(); save();
 }
 
-// ================= SAVE/LOAD =================
+// ================== SAVE / LOAD ==================
 function save() {
   state.lastSave = Date.now();
   const raw = JSON.stringify(state);
@@ -1263,10 +1242,10 @@ function save() {
     try { tg.CloudStorage.setItem(SAVE_KEY, raw, () => {}); } catch (e) {}
   }
 }
-let saveTimer = null;
+let saveT = null;
 function saveThrottled() {
-  if (saveTimer) return;
-  saveTimer = setTimeout(() => { saveTimer = null; save(); }, 5000);
+  if (saveT) return;
+  saveT = setTimeout(() => { saveT = null; save(); }, 5000);
 }
 function load() {
   const finish = (raw) => {
@@ -1275,22 +1254,24 @@ function load() {
         const data = JSON.parse(raw);
         const def = defaultState();
         state = Object.assign({}, def, data);
-        state.upgrades = Object.assign(def.upgrades, data.upgrades || {});
+        state.buildings = Object.assign(def.buildings, data.buildings || {});
+        state.equip = Object.assign(def.equip, data.equip || {});
+        state.buffs = Object.assign(def.buffs, data.buffs || {});
+        state.marketPrices = Object.assign(def.marketPrices, data.marketPrices || {});
+        if (!Array.isArray(state.inventory)) state.inventory = [];
         if (!Array.isArray(state.usedPromos)) state.usedPromos = [];
         if (!Array.isArray(state.log)) state.log = [];
-        state.maxEnergy = 100 + (state.upgrades.nitro || 0) * 25;
-      } catch (e) {}
+      } catch (e) { console.error(e); }
     }
-    renderGarage(); renderShop();
-    rebuildCityForDistrict();
-    if (carGroup && carGroup.userData.bodyMat) {
-      const colors = [0xffd700, 0x00f0ff, 0xff2a6d, 0x00ff9d, 0xaa00ff];
-      const c = colors[state.livery % colors.length];
-      carGroup.userData.bodyMat.color.setHex(c);
-      carGroup.userData.bodyMat.emissive.setHex(c);
-    }
-    addLog('Добро пожаловать в CYBER TAXI 2099! Промокоды: TAXI2099, NEONDRIVE.');
+    if (!state.enemy || !state.enemy.hp) spawnEnemy();
+    tickProduction();
+    updateBuildingsVisual();
+    renderBuildings();
+    renderMarket();
+    renderEquip();
+    renderShop();
     updateUI();
+    addLog('Добро пожаловать в ИМПЕРИЮ! Промокод: IMPERIA');
   };
   if (tg.initData && tg.CloudStorage) {
     try {
@@ -1299,22 +1280,24 @@ function load() {
   } else finish(localStorage.getItem(SAVE_KEY));
 }
 
-// ================= UI EVENTS =================
+// ================== UI EVENTS ==================
 const drawer = document.getElementById('drawer');
-const titles = {
-  garage: '🚕 Гараж и Апгрейды',
-  orders: '👤 Пассажиры и Статистика',
-  shop: '🛒 Магазин и Бонусы',
-  bank: '🏦 Банк и Вывод',
-  info: '📜 Управление и Районы',
+const tabTitles = {
+  battle: '⚔️ Бой и Прогресс',
+  estate: '🏰 Поместье',
+  market: '💱 Рынок',
+  hero: '🛡️ Герой',
+  shop: '🛒 Магазин',
 };
 function openTab(tab) {
   document.querySelectorAll('#dock button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
   document.getElementById('pane-' + tab).classList.add('active');
-  document.getElementById('drawer-title').textContent = titles[tab] || 'Меню';
+  document.getElementById('drawer-title').textContent = tabTitles[tab] || 'Меню';
   drawer.classList.add('open');
-  if (tab === 'garage') renderGarage();
+  if (tab === 'estate') renderBuildings();
+  if (tab === 'market') renderMarket();
+  if (tab === 'hero') renderEquip();
   if (tab === 'shop') renderShop();
 }
 document.querySelectorAll('#dock button').forEach(btn => {
@@ -1326,58 +1309,76 @@ document.querySelectorAll('#dock button').forEach(btn => {
 });
 document.getElementById('drawer-close').onclick = () => drawer.classList.remove('open');
 
-document.getElementById('district-btn').onclick = () => {
-  state.district = (state.district + 1) % DISTRICTS.length;
-  rebuildCityForDistrict();
-  toast(`Район: ${DISTRICTS[state.district].name} (тариф x${DISTRICTS[state.district].mult})`);
-  addLog(`🌆 Переезд в район: ${DISTRICTS[state.district].name}`);
-  updateUI(); save();
-};
-
+document.getElementById('fab-attack').onclick = () => playerAttack();
+document.getElementById('fab-auto').onclick = () => { state.autoAttack = !state.autoAttack; updateUI(); save(); };
+document.getElementById('fab-potion').onclick = usePotion;
+document.getElementById('btn-promo').onclick = applyPromo;
 document.getElementById('btn-daily').onclick = () => {
   if (Date.now() - state.lastDaily < 86400000) return;
   state.lastDaily = Date.now();
-  state.credits += 800;
-  state.crystals += 2;
-  state.energy = state.maxEnergy;
-  addLog('🎁 Ежедневный бонус: +800 ₡, +2 💎, ⚡');
+  state.gold += 500; state.wood += 100; state.stone += 50; state.potions += 3;
+  addLog('🎁 Ежедневный бонус получен');
   toast('Бонус получен!');
-  updateUI(); save();
-};
-document.getElementById('btn-promo').onclick = applyPromo;
-
-document.getElementById('btn-crystal-rub').onclick = () => {
-  if (state.crystals < 10) { toast('Нужно 10 💎'); return; }
-  state.crystals -= 10;
-  state.rub = +(state.rub + 1.0).toFixed(4);
-  addLog('💱 10 💎 → 1.00 ₽');
-  updateUI(); save();
-};
-document.getElementById('btn-withdraw').onclick = () => {
-  if (state.rub < MIN_WITHDRAW) { toast(`Минимум ${MIN_WITHDRAW} ₽`); return; }
-  addLog(`💸 Заявка на вывод ${state.rub.toFixed(2)} ₽ (демо).`);
-  toast('Заявка создана (демо)');
-  state.rub = 0;
   updateUI(); save();
 };
 
 drawer.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-upg],[data-livery],[data-buy],[data-pack]');
-  if (!el) return;
-  if (el.dataset.upg) buyUpgrade(el.dataset.upg);
-  else if (el.dataset.livery) setLivery(+el.dataset.livery);
-  else if (el.dataset.buy) buyShop(el.dataset.buy);
-  else if (el.dataset.pack) {
-    const link = `https://t.me/${BOT_USERNAME}?start=buy_${el.dataset.pack}`;
+  const target = e.target.closest('[data-build],[data-buy-res],[data-sell-res],[data-shop],[data-pack]');
+  if (!target) return;
+  if (target.dataset.build) upgradeBuilding(target.dataset.build);
+  else if (target.dataset.buyRes) buyResource(target.dataset.buyRes, +target.dataset.amount);
+  else if (target.dataset.sellRes) sellResource(target.dataset.sellRes, +target.dataset.amount);
+  else if (target.dataset.shop) buyShopItem(target.dataset.shop);
+  else if (target.dataset.pack) {
+    const link = `https://t.me/${BOT_USERNAME}?start=buy_${target.dataset.pack}`;
     if (tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, '_blank');
-    toast('Переход к оплате Stars (в демо используйте промокоды)');
+    toast('Переход к оплате Stars (демо — промокоды)');
   }
 });
 
-// ================= СТАРТ =================
+// Клик по врагу = атака
+document.getElementById('canvas-container').addEventListener('pointerdown', (e) => {
+  if (drawer.classList.contains('open')) { drawer.classList.remove('open'); return; }
+  const rect = renderer.domElement.getBoundingClientRect();
+  const mx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  const my = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera({ x: mx, y: my }, camera);
+  if (enemyGroup && raycaster.intersectObjects(enemyGroup.children, true).length > 0) playerAttack();
+});
+
+// ================== ИГРОВОЙ ЦИКЛ ==================
+let lastEnemyHit = Date.now();
+let lastAuto = Date.now();
+let lastUI = 0;
+
+function loop() {
+  const now = Date.now();
+  tickProduction();
+  tickMarket();
+
+  if (state.hp > 0 && state.enemy && state.enemy.hp > 0) {
+    const interval = state.enemyIsBoss ? 2000 : 2500;
+    if (now - lastEnemyHit >= interval) {
+      lastEnemyHit = now;
+      enemyAttack();
+    }
+    if (state.autoAttack && now - lastAuto >= 900) {
+      lastAuto = now;
+      playerAttack();
+    }
+  }
+  if (now - lastUI > 250) {
+    lastUI = now;
+    updateUI();
+  }
+  saveThrottled();
+}
+
+// ================== СТАРТ ==================
 initThree();
-setupControls();
 load();
+setInterval(loop, 100);
 </script>
 </body>
 </html>
