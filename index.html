@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>ИМПЕРИЯ: Хроники Поместий</title>
+<title>WAR LANDS: Хроники Земель</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    background: #06070f; color: #eef4ff;
+    background: #04060d; color: #eef4ff;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   #canvas-container { position: fixed; inset: 0; z-index: 0; touch-action: none; }
   #canvas-container canvas { display: block; width: 100% !important; height: 100% !important; }
@@ -18,7 +18,7 @@
   #hud-top {
     position: fixed; top: 0; left: 0; right: 0; z-index: 10;
     padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
-    background: linear-gradient(180deg, rgba(6,7,15,0.92), rgba(6,7,15,0));
+    background: linear-gradient(180deg, rgba(4,6,13,0.92), rgba(4,6,13,0));
     pointer-events: none;
   }
   .hud-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
@@ -35,7 +35,7 @@
     border: 1px solid rgba(255,255,255,0.08); position: relative; }
   .bar-fill { height: 100%; transition: width 0.12s; }
   #hp-fill { background: linear-gradient(90deg, #00ff9d, #00c6ff); }
-  #level-fill { background: linear-gradient(90deg, #ffd700, #ff7b00); }
+  #xp-fill { background: linear-gradient(90deg, #ffd700, #ff7b00); }
   .bar-txt { font-size: 9px; position: absolute; inset: 0; text-align: center; line-height: 9px;
     color: #fff; text-shadow: 0 1px 2px #000; font-weight: 700; }
 
@@ -47,11 +47,10 @@
     font-variant-numeric: tabular-nums;
   }
   .coin-pill.gold b { color: #ffd700; }
-  .coin-pill.wood b { color: #d4a373; }
-  .coin-pill.stone b { color: #a8b0c0; }
-  .coin-pill.iron b { color: #8fb8ff; }
-  .coin-pill.food b { color: #93e05b; }
-  .coin-pill.crystal b { color: #00f0ff; }
+  .coin-pill.ore b { color: #ff9f43; }
+  .coin-pill.herb b { color: #93e05b; }
+  .coin-pill.fish b { color: #00c6ff; }
+  .coin-pill.usdt b { color: #26a17b; }
 
   #target-pill {
     position: fixed; top: calc(78px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
@@ -67,6 +66,13 @@
   .target-hp-bg { height: 7px; background: #101422; border-radius: 4px; overflow: hidden; }
   #target-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a6d, #ff7b00); transition: width 0.12s; }
   #target-pill.boss #target-hp-fill { background: linear-gradient(90deg, #ffaa00, #ff007a); }
+
+  #zone-pill { position: fixed; top: calc(116px + env(safe-area-inset-top)); left: 8px; z-index: 9; pointer-events: auto; }
+  .zone-btn {
+    background: rgba(12,16,30,0.84); color: #b8c7e8; border: 1px solid rgba(0,240,255,0.3);
+    border-radius: 16px; padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
 
   #combat-fab {
     position: fixed; right: 14px; bottom: calc(74px + env(safe-area-inset-bottom));
@@ -194,38 +200,41 @@
 <div id="hud-top">
   <div class="hud-row">
     <div class="level-badge">
-      <b id="hud-lvl">Ур.1/100</b>
-      <span>⚔️<span id="hud-atk">10</span> 🛡️<span id="hud-def">5</span></span>
+      <b id="hud-lvl">Lv.1</b>
+      <span>⚔️<span id="hud-atk">12</span> 🛡️<span id="hud-def">5</span></span>
     </div>
     <div class="bars">
-      <div class="bar-bg"><div id="hp-fill" class="bar-fill" style="width:100%"></div><div class="bar-txt" id="hp-txt">100/100</div></div>
-      <div class="bar-bg"><div id="level-fill" class="bar-fill" style="width:0%"></div><div class="bar-txt" id="level-txt">0/3</div></div>
+      <div class="bar-bg"><div id="hp-fill" class="bar-fill" style="width:100%"></div><div class="bar-txt" id="hp-txt">120/120</div></div>
+      <div class="bar-bg"><div id="xp-fill" class="bar-fill" style="width:0%"></div><div class="bar-txt" id="xp-txt">XP 0/120</div></div>
     </div>
   </div>
   <div class="hud-row">
     <div class="wallet">
       <div class="coin-pill gold">💰 <b id="hud-gold">500</b></div>
-      <div class="coin-pill wood">🪵 <b id="hud-wood">100</b></div>
-      <div class="coin-pill stone">🪨 <b id="hud-stone">50</b></div>
-      <div class="coin-pill iron">⛏️ <b id="hud-iron">20</b></div>
-      <div class="coin-pill food">🌾 <b id="hud-food">50</b></div>
-      <div class="coin-pill crystal">💎 <b id="hud-crystal">0</b></div>
+      <div class="coin-pill ore">⛏️ <b id="hud-ore">10</b></div>
+      <div class="coin-pill herb">🌿 <b id="hud-herb">5</b></div>
+      <div class="coin-pill fish">🐟 <b id="hud-fish">3</b></div>
+      <div class="coin-pill usdt">💵 <b id="hud-usdt">0.00</b></div>
     </div>
   </div>
 </div>
 
 <div id="target-pill">
   <div class="target-top">
-    <span class="target-name" id="tgt-name">Разбойник</span>
+    <span class="target-name" id="tgt-name">Гоблин-вор</span>
     <span id="tgt-lvl" style="color:#8b97b8">Lv.1</span>
   </div>
   <div class="target-hp-bg"><div id="target-hp-fill"></div></div>
 </div>
 
+<div id="zone-pill">
+  <button class="zone-btn" id="zone-btn">🌌 Земля 1: Зелёные холмы</button>
+</div>
+
 <div id="combat-fab">
   <div class="fab-row">
     <button class="fab small" id="fab-potion" title="Зелье">🧪<span class="fab-count" id="potion-cnt">3</span></button>
-    <button class="fab small" id="fab-auto" title="Авто-бой">🤖</button>
+    <button class="fab small" id="fab-auto" title="AFK-фарм">🤖</button>
   </div>
   <div class="fab-row">
     <button class="fab" id="fab-attack" title="Атака">⚔️</button>
@@ -234,10 +243,10 @@
 
 <div id="dock">
   <button data-tab="battle" class="active"><span class="ic">⚔️</span>Бой</button>
-  <button data-tab="estate"><span class="ic">🏰</span>Поместье</button>
+  <button data-tab="gather"><span class="ic">⛏️</span>Добыча</button>
+  <button data-tab="craft"><span class="ic">⚒️</span>Крафт</button>
+  <button data-tab="arena"><span class="ic">🏟️</span>Арена</button>
   <button data-tab="market"><span class="ic">💱</span>Рынок</button>
-  <button data-tab="hero"><span class="ic">🛡️</span>Герой</button>
-  <button data-tab="shop"><span class="ic">🛒</span>Магазин</button>
 </div>
 
 <div id="drawer">
@@ -246,13 +255,14 @@
     <button class="drawer-close" id="drawer-close">✕</button>
   </div>
   <div class="drawer-body">
+
+    <!-- БОЙ -->
     <div id="pane-battle" class="tab-pane active">
       <div class="card">
-        <h4>🎯 Текущий уровень</h4>
-        <div class="row"><span>Уровень:</span><b><span id="b-lvl">1</span> / 100</b></div>
-        <div class="row"><span>Убито в уровне:</span><b><span id="b-kills">0</span> / <span id="b-goal">3</span></b></div>
-        <div class="row"><span>Тип:</span><b id="b-type">Обычный</b></div>
-        <div class="muted" id="b-reward-info">Награда за врага: 40 💰</div>
+        <h4>🎯 Текущая цель</h4>
+        <div class="row"><span>Локация:</span><b id="b-zone">Зелёные холмы</b></div>
+        <div class="row"><span>Тип:</span><b id="b-type">Обычный враг</b></div>
+        <div class="row"><span>Награда:</span><b id="b-reward">40 💰</b></div>
       </div>
       <div class="card">
         <h4>📜 Журнал</h4>
@@ -260,42 +270,38 @@
       </div>
     </div>
 
-    <div id="pane-estate" class="tab-pane">
+    <!-- ДОБЫЧА -->
+    <div id="pane-gather" class="tab-pane">
       <div class="card">
-        <h4>📈 Производство ресурсов</h4>
-        <div class="row"><span>💰 Золото:</span><b>+<span id="rate-gold">2</span>/сек</b></div>
-        <div class="row"><span>🪵 Дерево:</span><b>+<span id="rate-wood">0</span>/сек</b></div>
-        <div class="row"><span>🪨 Камень:</span><b>+<span id="rate-stone">0</span>/сек</b></div>
-        <div class="row"><span>⛏️ Железо:</span><b>+<span id="rate-iron">0</span>/сек</b></div>
-        <div class="row"><span>🌾 Еда:</span><b>+<span id="rate-food">0</span>/сек</b></div>
+        <h4>⛏️ Добыча ресурсов</h4>
+        <div class="muted" style="margin-bottom:6px;">Ресурсы можно продавать на рынке или использовать в крафте.</div>
+        <div class="item-row">
+          <div><b>⛏️ Руда</b><div class="muted">Продажа: 15 💰/шт · У вас: <span id="g-ore">10</span></div></div>
+          <button class="btn cyan" data-gather="ore">Добыть +1</button>
+        </div>
+        <div class="item-row">
+          <div><b>🌿 Травы</b><div class="muted">Продажа: 25 💰/шт · У вас: <span id="g-herb">5</span></div></div>
+          <button class="btn cyan" data-gather="herb">Собрать +1</button>
+        </div>
+        <div class="item-row">
+          <div><b>🐟 Рыба</b><div class="muted">Продажа: 40 💰/шт · У вас: <span id="g-fish">3</span></div></div>
+          <button class="btn cyan" data-gather="fish">Поймать +1</button>
+        </div>
       </div>
       <div class="card">
-        <h4>🏰 Постройки поместья (макс. ур. 10)</h4>
-        <div id="buildings-list"></div>
+        <h4>⚡ AFK-фарм</h4>
+        <div class="row"><span>Статус:</span><b id="afk-status">Выкл</b></div>
+        <div class="row"><span>Доход в минуту:</span><b id="afk-rate">0 💰</b></div>
+        <button class="btn gold full" id="btn-afk">Включить AFK-фарм</button>
+        <div class="muted" style="margin-top:4px;">AFK-фарм работает, даже когда вы закрываете игру (начисляется при следующем входе).</div>
       </div>
     </div>
 
-    <div id="pane-market" class="tab-pane">
+    <!-- КРАФТ -->
+    <div id="pane-craft" class="tab-pane">
       <div class="card">
-        <h4>💱 Рынок (цены меняются каждые 60 сек)</h4>
-        <div class="muted" style="margin-bottom:6px;">Покупка с наценкой 5%, продажа со скидкой 5% (улучшается Рынком).</div>
-        <div id="market-list"></div>
-      </div>
-      <div class="card">
-        <h4>🔄 Обновить цены (бесплатно, раз в 60 сек)</h4>
-        <div class="muted" id="market-timer">До следующего обновления: 60с</div>
-      </div>
-    </div>
-
-    <div id="pane-hero" class="tab-pane">
-      <div class="card">
-        <h4>⚔️ Характеристики</h4>
-        <div class="row"><span>Атака:</span><b id="h-atk">10</b></div>
-        <div class="row"><span>Защита:</span><b id="h-def">5</b></div>
-        <div class="row"><span>Макс. HP:</span><b id="h-hp">100</b></div>
-        <div class="row"><span>Бонус от Казармы:</span><b>+<span id="h-barr">0</span> ⚔️</b></div>
-        <div class="row"><span>Бонус от Стены:</span><b>+<span id="h-wall">0</span> 🛡️</b></div>
-        <div class="row"><span>Бонус от Храма:</span><b>+<span id="h-temple">0</span> HP</b></div>
+        <h4>⚒️ Крафт и заточка снаряжения</h4>
+        <div id="craft-list"></div>
       </div>
       <div class="card">
         <h4>🧰 Экипировка</h4>
@@ -303,29 +309,41 @@
       </div>
     </div>
 
-    <div id="pane-shop" class="tab-pane">
+    <!-- АРЕНА -->
+    <div id="pane-arena" class="tab-pane">
       <div class="card">
-        <h4>🎁 Ежедневный бонус</h4>
-        <button class="btn gold full" id="btn-daily">Забрать (+500 💰, +100 🪵, +50 🪨, +3 🧪)</button>
-        <div class="muted" id="daily-info" style="margin-top:4px;"></div>
+        <h4>🏟️ Арена 3×3</h4>
+        <div class="row"><span>Рейтинг:</span><b id="arena-rating">1000</b></div>
+        <button class="btn pink full" id="btn-arena">Найти соперника (ставка 100 💰)</button>
+        <div class="muted" style="margin-top:6px;">Победа: +25 рейтинга, +200 💰. Поражение: -15 рейтинга.</div>
       </div>
       <div class="card">
-        <h4>🛒 Магазин экипировки</h4>
-        <div id="shop-list"></div>
+        <h4>📜 Ежедневные поручения</h4>
+        <div id="quests-list"></div>
+      </div>
+    </div>
+
+    <!-- РЫНОК -->
+    <div id="pane-market" class="tab-pane">
+      <div class="card">
+        <h4>💱 Рынок ресурсов</h4>
+        <div id="market-list"></div>
       </div>
       <div class="card">
-        <h4>⭐ Telegram Stars</h4>
-        <div class="grid2">
-          <button class="btn cyan" data-pack="p1">100 💎 — 50 ⭐</button>
-          <button class="btn cyan" data-pack="p2">500 💎 — 200 ⭐</button>
-          <button class="btn gold" data-pack="vip">VIP-набор</button>
-        </div>
+        <h4>💵 USDT-лоты (симуляция)</h4>
+        <div class="row"><span>Баланс USDT:</span><b id="usdt-balance">0.00</b></div>
+        <button class="btn green full" id="btn-sell-usdt">Продать 1 USDT за 90 ₽ (демо)</button>
+        <div class="muted" style="margin-top:4px;">В демо USDT начисляется за победы на арене и продажу редких ресурсов.</div>
+      </div>
+      <div class="card">
+        <h4>⭐ Промокоды</h4>
         <div class="promo-row">
-          <input id="promo-input" placeholder="Промокод: IMPERIA">
+          <input id="promo-input" placeholder="WARLANDS / START">
           <button class="btn green" id="btn-promo">ОК</button>
         </div>
       </div>
     </div>
+
   </div>
 </div>
 
@@ -334,92 +352,76 @@
 <script>
 const tg = window.Telegram.WebApp;
 try { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
-  if (tg.setHeaderColor) tg.setHeaderColor('#06070f');
-  if (tg.setBackgroundColor) tg.setBackgroundColor('#06070f'); } catch (e) {}
+  if (tg.setHeaderColor) tg.setHeaderColor('#04060d');
+  if (tg.setBackgroundColor) tg.setBackgroundColor('#04060d'); } catch (e) {}
 
 const user = tg.initDataUnsafe?.user;
-const BOT_USERNAME = 'guild_chronicles_2026_bot';
-const SAVE_KEY = 'imperia_v13';
+const SAVE_KEY = 'warlands_v14';
 
 // ================== КОНСТАНТЫ ==================
-const RESOURCES = {
-  gold:   { name: 'Золото',   icon: '💰', base: 1 },
-  wood:   { name: 'Дерево',   icon: '🪵', base: 10 },
-  stone:  { name: 'Камень',   icon: '🪨', base: 20 },
-  iron:   { name: 'Железо',   icon: '⛏️', base: 50 },
-  food:   { name: 'Еда',      icon: '🌾', base: 8 },
-  crystal:{ name: 'Кристаллы',icon: '💎', base: 0 },
-};
-
-// type: 'prod' производство / 'buff' бонус / 'none'
-const BUILDINGS = [
-  { id:'house',    name:'🏠 Дом',           desc:'+2 💰/сек',  cost:{wood:30, stone:20},           effect:'gold',    rate:2 },
-  { id:'lumber',   name:'🌲 Лесопилка',     desc:'+1.5 🪵/сек', cost:{wood:20, stone:10},           effect:'wood',    rate:1.5 },
-  { id:'quarry',   name:'🪨 Каменоломня',   desc:'+1.0 🪨/сек', cost:{wood:40, stone:30},           effect:'stone',   rate:1 },
-  { id:'mine',     name:'⛏️ Шахта',         desc:'+0.5 ⛏️/сек', cost:{wood:60, stone:50},           effect:'iron',    rate:0.5 },
-  { id:'farm',     name:'🌾 Ферма',         desc:'+1.2 🌾/сек', cost:{wood:25, stone:15},           effect:'food',    rate:1.2 },
-  { id:'forge',    name:'⚒️ Кузница',       desc:'−5% цена заточки', cost:{wood:80, stone:60, iron:20}, effect:'forge' },
-  { id:'market',   name:'🏪 Рынок',         desc:'+8% цена продажи', cost:{wood:100, stone:80, gold:200}, effect:'market' },
-  { id:'barracks', name:'🏰 Казарма',       desc:'+5 атаки',       cost:{wood:80, stone:60, iron:30},   effect:'barracks' },
-  { id:'wall',     name:'🛡️ Стена',         desc:'+3 защиты',      cost:{stone:100, iron:40},           effect:'wall' },
-  { id:'temple',   name:'⛪ Храм',          desc:'+20 макс. HP',   cost:{wood:100, stone:80, iron:50},  effect:'temple' },
+const ZONES = [
+  { id:0, name:'Зелёные холмы', color:0x0a1f14, fog:0x04060d, grid:0x1b4a2a,
+    enemies:['Гоблин-вор','Дикий волк','Лесной паук'] },
+  { id:1, name:'Кристальные пещеры', color:0x140a24, fog:0x090416, grid:0x3a1e5c,
+    enemies:['Кристальный паук','Тёмный культист','Каменный голем'] },
+  { id:2, name:'Огненные пустоши', color:0x1f0c14, fog:0x12050a, grid:0x5c1f2e,
+    enemies:['Огненный элементаль','Демон-страж','Лавовый дракон'] },
 ];
+
+const CLASSES = {
+  warrior: { name:'Воин', icon:'⚔️', desc:'+20% атака, +10% HP', atkMult:1.2, hpMult:1.1 },
+  mage:    { name:'Маг', icon:'🔮', desc:'+30% урон навыков, -10% HP', atkMult:1.0, hpMult:0.9, skillMult:1.3 },
+  archer:  { name:'Лучник', icon:'🏹', desc:'+15% крит, +10% атака', atkMult:1.1, hpMult:1.0, critBonus:0.15 },
+  healer:  { name:'Жрец', icon:'✨', desc:'+30% лечение, +10% HP', atkMult:0.95, hpMult:1.1, healMult:1.3 },
+};
 
 const EQUIP = {
   w1: { name:'Ржавый клинок', slot:'weapon', icon:'🗡️', atk:4,  price:0 },
   w2: { name:'Стальной меч',  slot:'weapon', icon:'⚔️', atk:20, price:1500 },
   w3: { name:'Рунный клинок', slot:'weapon', icon:'🗡️', atk:60, price:8000 },
-  w4: { name:'Клинок Императора', slot:'weapon', icon:'🔱', atk:180, price:35000 },
+  w4: { name:'Клинок Земель', slot:'weapon', icon:'🔱', atk:180, price:35000 },
   a1: { name:'Кожаный доспех', slot:'armor', icon:'🛡️', def:3,  hp:15,  price:0 },
   a2: { name:'Кольчуга',       slot:'armor', icon:'🤖', def:15, hp:60,  price:5000 },
   a3: { name:'Пластинчатая броня', slot:'armor', icon:'🦾', def:45, hp:200, price:22000 },
-  a4: { name:'Броня Императора', slot:'armor', icon:'✨', def:110, hp:500, price:80000 },
+  a4: { name:'Броня Земель', slot:'armor', icon:'✨', def:110, hp:500, price:80000 },
   h1: { name:'Кепка',          slot:'helmet', icon:'🧢', hp:10, price:0 },
   h2: { name:'Шлем стража',    slot:'helmet', icon:'🥽', hp:60, price:4000 },
-  h3: { name:'Корона',         slot:'helmet', icon:'👑', hp:200, price:25000 },
+  h3: { name:'Корона Земель',  slot:'helmet', icon:'👑', hp:200, price:25000 },
 };
 
-const SHOP_ITEMS = [
-  { id:'w2', currency:'gold', price:1500 },
-  { id:'w3', currency:'gold', price:8000 },
-  { id:'w4', currency:'gold', price:35000 },
-  { id:'a2', currency:'gold', price:5000 },
-  { id:'a3', currency:'gold', price:22000 },
-  { id:'a4', currency:'gold', price:80000 },
-  { id:'h2', currency:'gold', price:4000 },
-  { id:'h3', currency:'gold', price:25000 },
-  { id:'potion', name:'🧪 Зелье', desc:'+50% HP', currency:'gold', price:300, consumable:true },
-  { id:'potion5', name:'🧪 Набор (5 шт)', desc:'+5 зелий', currency:'wood', price:15, consumable:true },
+const COMPANIONS = [
+  { id:'wolf', name:'🐺 Волк', desc:'+15% атака', atkBonus:0.15, price:10000 },
+  { id:'hawk', name:'🦅 Ястреб', desc:'+10% крит', critBonus:0.10, price:12000 },
+  { id:'golem', name:'🗿 Голем', desc:'+20% HP', hpBonus:0.20, price:15000 },
 ];
 
 const PROMOS = {
-  IMPERIA: { gold: 3000, wood: 200, stone: 100, iron: 40, crystals: 5 },
-  START:   { gold: 1000, wood: 100, crystals: 2 },
-  BONUS:   { gold: 5000, food: 200 },
+  WARLANDS: { gold:5000, ore:50, herb:30, fish:20, crystals:10 },
+  START:    { gold:1000, ore:10, herb:5, fish:5 },
+  USDT:     { usdt:1.0 },
 };
 
 // ================== СОСТОЯНИЕ ==================
 function defaultState() {
   return {
-    level: 1, killsInLevel: 0, killsGoal: 3,
-    hp: 100,
-    gold: 500, wood: 100, stone: 50, iron: 20, food: 50, crystals: 0,
-    potions: 3,
-    buildings: { house: 1, lumber: 0, quarry: 0, mine: 0, farm: 0,
-                 forge: 0, market: 0, barracks: 0, wall: 0, temple: 0 },
-    equip: { weapon: 'w1', armor: 'a1', helmet: 'h1' },
-    inventory: [],
-    autoAttack: false,
-    buffs: { attackUntil: 0, goldUntil: 0 },
-    marketPrices: { wood:1, stone:1, iron:1, food:1 },
-    lastMarketUpdate: Date.now(),
-    enemy: null,
-    enemyIsBoss: false,
-    lastDaily: 0,
-    usedPromos: [],
-    log: [],
-    lastProduction: Date.now(),
-    lastSave: Date.now(),
+    level:1, xp:0, xpNext:120, hp:120,
+    gold:500, ore:10, herb:5, fish:3, usdt:0,
+    potions:3,
+    classId:'warrior',
+    zone:0,
+    equip:{ weapon:'w1', armor:'a1', helmet:'h1' },
+    inventory:[],
+    companions:[],
+    autoAttack:false,
+    afkActive:false,
+    afkLastTick:Date.now(),
+    arenaRating:1000,
+    quests:{ kills:0, killsGoal:5, claimedKills:false, gathers:0, gathersGoal:3, claimedGathers:false },
+    enemy:null,
+    enemyIsBoss:false,
+    usedPromos:[],
+    log:[],
+    lastSave:Date.now(),
   };
 }
 let state = defaultState();
@@ -450,197 +452,84 @@ function addLog(msg) {
 
 // ================== СТАТЫ ==================
 function getEqTotals() {
-  let atk = 0, def = 0, hp = 0;
+  let atk=0, def=0, hp=0;
   for (const slot of ['weapon','armor','helmet']) {
-    const id = state.equip[slot];
-    const it = EQUIP[id];
+    const it = EQUIP[state.equip[slot]];
     if (!it) continue;
-    atk += it.atk || 0;
-    def += it.def || 0;
-    hp += it.hp || 0;
+    atk += it.atk || 0; def += it.def || 0; hp += it.hp || 0;
   }
   return { atk, def, hp };
 }
+function getClass() { return CLASSES[state.classId] || CLASSES.warrior; }
+function getCompanionBonus() {
+  let atk=0, hp=0, crit=0;
+  for (const cid of state.companions) {
+    const c = COMPANIONS.find(x => x.id === cid);
+    if (c) { atk += c.atkBonus || 0; hp += c.hpBonus || 0; crit += c.critBonus || 0; }
+  }
+  return { atk, hp, crit };
+}
 function getTotalAtk() {
-  const eq = getEqTotals();
-  let a = 10 + eq.atk + state.buildings.barracks * 5 + Math.floor(state.level * 0.5);
-  if (Date.now() < state.buffs.attackUntil) a *= 2;
-  return Math.floor(a);
+  const eq = getEqTotals(); const cls = getClass(); const comp = getCompanionBonus();
+  return Math.floor((10 + eq.atk + state.level * 2) * cls.atkMult * (1 + comp.atk));
 }
 function getTotalDef() {
-  const eq = getEqTotals();
-  return Math.floor(5 + eq.def + state.buildings.wall * 3);
+  return Math.floor(5 + getEqTotals().def + state.level);
 }
 function getMaxHp() {
-  const eq = getEqTotals();
-  return Math.floor(100 + eq.hp + state.buildings.temple * 20);
+  const eq = getEqTotals(); const cls = getClass(); const comp = getCompanionBonus();
+  return Math.floor((120 + eq.hp + state.level * 18) * cls.hpMult * (1 + comp.hp));
 }
-
-// ================== ПРОИЗВОДСТВО ==================
-function prodRate() {
-  const b = state.buildings;
-  return {
-    gold: b.house * 2,
-    wood: b.lumber * 1.5,
-    stone: b.quarry * 1.0,
-    iron: b.mine * 0.5,
-    food: b.farm * 1.2,
-  };
-}
-function tickProduction() {
-  const now = Date.now();
-  const dt = Math.min(60, (now - state.lastProduction) / 1000);
-  if (dt <= 0) return;
-  state.lastProduction = now;
-  const r = prodRate();
-  state.gold  += r.gold * dt;
-  state.wood  += r.wood * dt;
-  state.stone += r.stone * dt;
-  state.iron  += r.iron * dt;
-  state.food  += r.food * dt;
-}
-
-// ================== РЫНОК ==================
-function tickMarket() {
-  const now = Date.now();
-  if (now - state.lastMarketUpdate < 60000) return;
-  state.lastMarketUpdate = now;
-  for (const res of ['wood','stone','iron','food']) {
-    const change = 0.85 + Math.random() * 0.3;
-    state.marketPrices[res] = +change.toFixed(3);
-  }
-}
-function buyPrice(res) {
-  return Math.ceil(RESOURCES[res].base * state.marketPrices[res] * 1.05);
-}
-function sellPrice(res) {
-  const marketBonus = 1 + state.buildings.market * 0.08;
-  return Math.floor(RESOURCES[res].base * state.marketPrices[res] * 0.95 * marketBonus);
-}
-function buyResource(res, amount) {
-  const total = buyPrice(res) * amount;
-  if (state.gold < total) { toast('Мало 💰'); return; }
-  state.gold -= total;
-  state[res] += amount;
-  addLog(`💱 Куплено ${amount} ${RESOURCES[res].icon} за ${fmt(total)} 💰`);
-  updateUI();
-  save();
-}
-function sellResource(res, amount) {
-  if (state[res] < amount) { toast('Недостаточно ресурса'); return; }
-  const total = sellPrice(res) * amount;
-  state[res] -= amount;
-  state.gold += total;
-  addLog(`💱 Продано ${amount} ${RESOURCES[res].icon} за ${fmt(total)} 💰`);
-  updateUI();
-  save();
-}
-
-// ================== ПОСТРОЙКИ ==================
-function buildCost(bld, currentLevel) {
-  const cost = {};
-  for (const k of Object.keys(bld.cost)) {
-    cost[k] = Math.floor(bld.cost[k] * Math.pow(currentLevel + 1, 1.55));
-  }
-  return cost;
-}
-function canAfford(cost) {
-  for (const k of Object.keys(cost)) {
-    if ((state[k] || 0) < cost[k]) return false;
-  }
-  return true;
-}
-function upgradeBuilding(id) {
-  const bld = BUILDINGS.find(b => b.id === id);
-  if (!bld) return;
-  const cur = state.buildings[id] || 0;
-  if (cur >= 10) { toast('Максимум 10 ур.'); return; }
-  const cost = buildCost(bld, cur);
-  if (!canAfford(cost)) { toast('Не хватает ресурсов'); return; }
-  for (const k of Object.keys(cost)) state[k] -= cost[k];
-  state.buildings[id] = cur + 1;
-  addLog(`🏰 ${bld.name} → ур. ${cur + 1}`);
-  toast(`${bld.name} ур. ${cur + 1}!`);
-  renderBuildings();
-  updatePlayerVisual();
-  updateUI();
-  save();
+function getCritChance() {
+  const cls = getClass(); const comp = getCompanionBonus();
+  return 0.12 + (cls.critBonus || 0) + comp.crit;
 }
 
 // ================== БОЙ ==================
 function spawnEnemy() {
   const lvl = state.level;
   const isBoss = (lvl % 10 === 0);
-  const hpMult = isBoss ? 3 : 1;
+  const z = ZONES[state.zone];
+  const name = isBoss ? '👹 Босс: ' + z.enemies[0] : z.enemies[Math.floor(Math.random()*z.enemies.length)];
   const baseHp = Math.floor(60 + lvl * 18 + Math.pow(lvl, 1.3) * 8);
-  const maxHp = Math.floor(baseHp * hpMult);
+  const maxHp = Math.floor(baseHp * (isBoss ? 3 : 1));
   state.enemyIsBoss = isBoss;
   state.enemy = {
-    name: isBoss ? '👹 Босс Уровня ' + lvl : getEnemyName(lvl),
-    hp: maxHp, maxHp,
+    name, hp: maxHp, maxHp,
     atk: Math.floor((8 + lvl * 1.8) * (isBoss ? 1.5 : 1)),
     def: Math.floor((2 + lvl * 1.2) * (isBoss ? 1.3 : 1)),
     rewardGold: Math.floor((25 + lvl * 15) * (isBoss ? 5 : 1)),
-    rewardRes: isBoss ? 5 : 1,
+    rewardUsdt: isBoss ? 0.1 : 0,
     isBoss,
   };
   rebuildEnemyMesh();
 }
 
-function getEnemyName(lvl) {
-  const tiers = ['Разбойник','Наёмник','Лучник','Копейщик','Мечник','Рыцарь','Ветеран','Стражник','Тёмный маг','Инквизитор'];
-  return tiers[Math.floor((lvl - 1) / 10) % tiers.length] + ' ур.' + lvl;
-}
-
 function playerAttack() {
   if (state.hp <= 0 || !state.enemy || state.enemy.hp <= 0) return;
-  const atk = getTotalAtk();
-  let dmg = Math.max(1, atk - Math.floor(state.enemy.def * 0.5));
-  const crit = Math.random() < 0.12;
+  let dmg = Math.max(1, getTotalAtk() - Math.floor(state.enemy.def * 0.5));
+  const crit = Math.random() < getCritChance();
   if (crit) dmg = Math.floor(dmg * 1.5);
   state.enemy.hp -= dmg;
-
-  attackAnim = 0.34;
-  enemyFlash = 0.24;
-  camShake = Math.max(camShake, 0.1);
+  attackAnim = 0.34; enemyFlash = 0.24; camShake = Math.max(camShake, 0.1);
   showDmg(dmg, crit ? 'crit' : '');
-
   if (state.enemy.hp <= 0) onEnemyKilled();
   updateUI();
 }
 
 function onEnemyKilled() {
   const e = state.enemy;
-  const goldMult = Date.now() < state.buffs.goldUntil ? 2 : 1;
-  const gold = Math.floor(e.rewardGold * goldMult);
-  state.gold += gold;
-  state.wood += Math.floor(Math.random() * e.rewardRes * 2) + 1;
-  state.stone += Math.floor(Math.random() * e.rewardRes) + (e.isBoss ? 3 : 0);
-  state.iron += Math.floor(Math.random() * e.rewardRes * 0.5);
-  state.food += Math.floor(Math.random() * e.rewardRes * 2) + 1;
-  if (e.isBoss) state.crystals += 2;
-
-  addLog(`💀 ${e.name} побеждён: +${gold} 💰${e.isBoss ? ', +2 💎' : ''}`);
-
-  state.killsInLevel += 1;
-  if (state.killsInLevel >= state.killsGoal) {
-    if (state.level >= 100) {
-      addLog('🏆 ВЫ ПОБЕДИЛИ! Все 100 уровней пройдены!');
-      toast('🏆 Империя построена! Все 100 уровней!');
-      state.level = 100;
-      state.killsInLevel = 0;
-      state.killsGoal = 999;
-    } else {
-      state.level += 1;
-      state.killsInLevel = 0;
-      state.killsGoal = (state.level % 10 === 0) ? 5 : 3;
-      addLog(`⬆️ Уровень ${state.level}!`);
-      toast(`Уровень ${state.level}!`);
-    }
-  }
+  state.gold += e.rewardGold;
+  state.ore += Math.floor(Math.random()*3) + 1;
+  state.herb += Math.floor(Math.random()*2);
+  state.fish += Math.floor(Math.random()*2);
+  if (e.rewardUsdt) state.usdt = +(state.usdt + e.rewardUsdt).toFixed(2);
+  addLog(`💀 ${e.name} побеждён: +${fmt(e.rewardGold)} 💰${e.rewardUsdt ? ', +' + e.rewardUsdt + ' USDT' : ''}`);
+  state.quests.kills += 1;
+  addXp(Math.floor(15 + state.level * 10));
+  state.enemy.hp = state.enemy.maxHp;
   spawnEnemy();
-  updateUI();
-  save();
+  updateUI(); save();
 }
 
 function enemyAttack() {
@@ -666,15 +555,90 @@ function enemyAttack() {
   updateUI();
 }
 
+function addXp(amount) {
+  state.xp += amount;
+  while (state.xp >= state.xpNext) {
+    state.xp -= state.xpNext;
+    state.level += 1;
+    state.xpNext = Math.floor(state.xpNext * 1.55);
+    state.hp = getMaxHp();
+    addLog(`🎉 Уровень ${state.level}!`);
+    toast(`Уровень ${state.level}!`);
+  }
+}
+
 function usePotion() {
   if (state.hp <= 0) { toast('Повержен'); return; }
   if (state.potions <= 0) { toast('Нет зелий'); return; }
   const maxHp = getMaxHp();
   if (state.hp >= maxHp) { toast('HP полное'); return; }
   state.potions -= 1;
-  state.hp = Math.min(maxHp, state.hp + maxHp * 0.5);
-  showDmg(Math.floor(maxHp * 0.5), 'heal');
-  addLog('🧪 Зелье +50% HP');
+  const heal = Math.floor(maxHp * 0.5 * (getClass().healMult || 1));
+  state.hp = Math.min(maxHp, state.hp + heal);
+  showDmg(heal, 'heal');
+  addLog('🧪 Зелье +' + heal + ' HP');
+  updateUI(); save();
+}
+
+// ================== ДОБЫЧА И AFK ==================
+function gatherResource(res) {
+  const gain = 1 + Math.floor(Math.random() * 2);
+  state[res] += gain;
+  state.quests.gathers += 1;
+  addLog(`⛏️ Добыто ${gain} ${res}`);
+  updateUI(); save();
+}
+
+function toggleAfk() {
+  state.afkActive = !state.afkActive;
+  state.afkLastTick = Date.now();
+  addLog(state.afkActive ? '🤖 AFK-фарм включён' : '🤖 AFK-фарм выключен');
+  updateUI(); save();
+}
+
+function tickAfk() {
+  if (!state.afkActive) return;
+  const now = Date.now();
+  const dt = Math.min(600, (now - state.afkLastTick) / 1000);
+  if (dt < 1) return;
+  state.afkLastTick = now;
+  const rate = 0.5 + state.level * 0.1;
+  state.gold += rate * dt;
+}
+
+// ================== КРАФТ ==================
+function craftItem(id) {
+  const eq = EQUIP[id];
+  if (!eq) return;
+  if (state.inventory.includes(id)) { toast('Уже есть'); return; }
+  const price = eq.price;
+  if (state.gold < price) { toast('Мало 💰'); return; }
+  state.gold -= price;
+  state.inventory.push(id);
+  state.equip[eq.slot] = id;
+  addLog(`⚒️ Скрафчено: ${eq.name}`);
+  toast(`Скрафчено: ${eq.name}`);
+  updatePlayerVisual();
+  renderCraft(); renderEquip(); updateUI(); save();
+}
+
+// ================== АРЕНА ==================
+function arenaFight() {
+  if (state.gold < 100) { toast('Нужно 100 💰'); return; }
+  state.gold -= 100;
+  const power = getTotalAtk() * 1.4 + getTotalDef() * 1.2 + getMaxHp() * 0.1;
+  const enemyPower = (state.arenaRating / 10) * (0.85 + Math.random() * 0.35);
+  if (power >= enemyPower) {
+    state.arenaRating += 25;
+    state.gold += 200;
+    state.usdt = +(state.usdt + 0.05).toFixed(2);
+    addLog('🏟️ PvP победа! +25 рейтинга, +200 💰, +0.05 USDT');
+    toast('Победа на Арене!');
+  } else {
+    state.arenaRating = Math.max(0, state.arenaRating - 15);
+    addLog('🏟️ PvP поражение. -15 рейтинга.');
+    toast('Поражение на Арене');
+  }
   updateUI(); save();
 }
 
@@ -703,19 +667,14 @@ function buildHumanoid(cfg) {
   const bootsMat = new THREE.MeshStandardMaterial({ color: cfg.boots || 0x261910, roughness: 0.65 });
   const armorMat = new THREE.MeshStandardMaterial({ color: cfg.armorColor || 0x7a5434, roughness: 0.4, metalness: cfg.armorMetal ?? 0.4 });
 
-  const root = new THREE.Group();
-  g.add(root);
+  const root = new THREE.Group(); g.add(root);
   if (cfg.scale && cfg.scale !== 1) g.scale.setScalar(cfg.scale);
 
-  const pelvis = new THREE.Group();
-  pelvis.position.y = 0.92;
-  root.add(pelvis);
+  const pelvis = new THREE.Group(); pelvis.position.y = 0.92; root.add(pelvis);
   pelvis.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.16, 10), pantsMat));
 
   function buildLeg(side) {
-    const hip = new THREE.Group();
-    hip.position.set(side * 0.105, -0.04, 0);
-    pelvis.add(hip);
+    const hip = new THREE.Group(); hip.position.set(side * 0.105, -0.04, 0); pelvis.add(hip);
     hip.add(makeLimb(0.085, 0.07, 0.40, pantsMat));
     const knee = new THREE.Group(); knee.position.y = -0.40; hip.add(knee);
     knee.add(makeLimb(0.07, 0.055, 0.38, pantsMat));
@@ -725,11 +684,9 @@ function buildHumanoid(cfg) {
     foot.position.set(0, -0.03, 0.06); boot.add(foot);
     return { hip, knee };
   }
-  const legL = buildLeg(-1);
-  const legR = buildLeg(1);
+  const legL = buildLeg(-1); const legR = buildLeg(1);
 
-  const torso = new THREE.Group();
-  torso.position.y = 0.08; pelvis.add(torso);
+  const torso = new THREE.Group(); torso.position.y = 0.08; pelvis.add(torso);
   const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.18, 10), clothMat);
   waist.position.y = 0.06; torso.add(waist);
   const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.16, 0.36, 12), armorMat);
@@ -742,22 +699,19 @@ function buildHumanoid(cfg) {
   shoulderR.add(new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 6), armorMat));
 
   function buildArm(shoulder, side) {
-    const upper = makeLimb(0.06, 0.052, 0.28, clothMat);
-    upper.rotation.z = side * 0.12; shoulder.add(upper);
+    const upper = makeLimb(0.06, 0.052, 0.28, clothMat); upper.rotation.z = side * 0.12; shoulder.add(upper);
     const elbow = new THREE.Group(); elbow.position.y = -0.28; upper.add(elbow);
     elbow.add(makeLimb(0.052, 0.045, 0.26, armorMat));
     const hand = new THREE.Group(); hand.position.y = -0.26; elbow.add(hand);
     hand.add(new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), skinMat));
     return { shoulder, upper, elbow, hand };
   }
-  const armL = buildArm(shoulderL, -1);
-  const armR = buildArm(shoulderR, 1);
+  const armL = buildArm(shoulderL, -1); const armR = buildArm(shoulderR, 1);
 
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.09, 8), skinMat);
   neck.position.y = 0.55; torso.add(neck);
 
-  const headGroup = new THREE.Group();
-  headGroup.position.y = 0.70; torso.add(headGroup);
+  const headGroup = new THREE.Group(); headGroup.position.y = 0.70; torso.add(headGroup);
   const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 10), skinMat);
   headMesh.scale.set(0.92, 1.1, 0.96); headGroup.add(headMesh);
 
@@ -778,11 +732,8 @@ function buildHumanoid(cfg) {
   const helmetGroup = new THREE.Group(); headGroup.add(helmetGroup);
   const weaponAnchor = new THREE.Group(); weaponAnchor.position.set(0, -0.06, 0.04); armR.hand.add(weaponAnchor);
 
-  g.userData = {
-    root, pelvis, torso, headGroup, helmetGroup, hairGroup: hairCap,
-    legL, legR, armL, armR, weaponAnchor,
-    clothMat, armorMat, pantsMat, bootsMat, skinMat, hairMat
-  };
+  g.userData = { root, pelvis, torso, headGroup, helmetGroup, hairGroup: hairCap,
+    legL, legR, armL, armR, weaponAnchor, clothMat, armorMat, pantsMat, bootsMat, skinMat, hairMat };
   return g;
 }
 
@@ -791,24 +742,16 @@ function setWeapon(anchor, id, enemyType) {
   const glow = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1, roughness: 0.25, metalness: 0.8 });
   const steel = new THREE.MeshStandardMaterial({ color: 0xb8c4d8, roughness: 0.3, metalness: 0.85 });
   const wood = new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.8 });
-
   if (enemyType === 'boss') {
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 8), wood);
-    shaft.position.y = 0.9;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.06), glow(0xff2a6d));
-    blade.position.set(0.15, 1.2, 0);
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.1), glow(0xffd700));
-    guard.position.y = 0.05;
-    anchor.add(shaft, blade, guard);
-    return;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 8), wood); shaft.position.y = 0.9;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.06), glow(0xff2a6d)); blade.position.set(0.15, 1.2, 0);
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.1), glow(0xffd700)); guard.position.y = 0.05;
+    anchor.add(shaft, blade, guard); return;
   }
   if (enemyType) {
-    const club = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.85, 6), wood);
-    club.position.y = 0.42;
-    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 4), steel);
-    spike.position.y = 0.85;
-    anchor.add(club, spike);
-    return;
+    const club = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.85, 6), wood); club.position.y = 0.42;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 4), steel); spike.position.y = 0.85;
+    anchor.add(club, spike); return;
   }
   if (id === 'w2') {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.075, 1.15, 0.035), steel); b.position.y = 0.6;
@@ -838,7 +781,6 @@ function updatePlayerVisual() {
   else if (state.equip.armor === 'a3') { p.armorMat.color.setHex(0xd4a017); p.armorMat.metalness = 0.8; }
   else if (state.equip.armor === 'a2') { p.armorMat.color.setHex(0x3f51b5); p.armorMat.metalness = 0.7; }
   else { p.armorMat.color.setHex(0x7a5434); p.armorMat.metalness = 0.25; }
-
   while (p.helmetGroup.children.length) p.helmetGroup.remove(p.helmetGroup.children[0]);
   if (state.equip.helmet === 'h2') {
     const m = new THREE.MeshStandardMaterial({ color: 0x8899aa, metalness: 0.8, roughness: 0.3 });
@@ -846,10 +788,8 @@ function updatePlayerVisual() {
     dome.position.y = 0.02; p.helmetGroup.add(dome);
   } else if (state.equip.helmet === 'h3') {
     const m = new THREE.MeshStandardMaterial({ color: 0xffd700, emissive: 0xaa7700, emissiveIntensity: 0.6, metalness: 0.9, roughness: 0.2 });
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 8, 18), m);
-    band.rotation.x = Math.PI/2; band.position.y = 0.075; p.helmetGroup.add(band);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.135, 0.1, 6, 1, true), m);
-    crown.position.y = 0.135; p.helmetGroup.add(crown);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 8, 18), m); band.rotation.x = Math.PI/2; band.position.y = 0.075; p.helmetGroup.add(band);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.135, 0.1, 6, 1, true), m); crown.position.y = 0.135; p.helmetGroup.add(crown);
   }
   setWeapon(p.weaponAnchor, state.equip.weapon);
 }
@@ -868,58 +808,15 @@ function rebuildEnemyMesh() {
   setWeapon(enemyParts.weaponAnchor, null, isBoss ? 'boss' : 'grunt');
 }
 
-// Здания поместья в фоне
-function buildEstate() {
-  const configs = [
-    { id:'house',    x:-7,   z:-8,    color:0x8b6b4a, roof:0x9c2a1a },
-    { id:'lumber',   x:-5,   z:-8.5,  color:0x4a3820, roof:0x2a5c2a },
-    { id:'quarry',   x:-3,   z:-9,    color:0x808080, roof:0x555555 },
-    { id:'mine',     x:-1,   z:-9.2,  color:0x3a3a3a, roof:0x222222 },
-    { id:'farm',     x:1,    z:-9.2,  color:0x7a8c4a, roof:0x5a7a2a },
-    { id:'forge',    x:3,    z:-9,    color:0x5a5a5a, roof:0xb04040 },
-    { id:'market',   x:5,    z:-8.5,  color:0xb08060, roof:0x9c1a1a },
-    { id:'barracks', x:7,    z:-8,    color:0x5a5a6a, roof:0x7a1a1a },
-    { id:'wall',     x:-9,   z:-6,    color:0x666,    roof:0x444 },
-    { id:'temple',   x:9,    z:-6,    color:0xd4c88a, roof:0xc0a020 },
-  ];
-  for (const c of configs) {
-    const g = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.7 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: c.roof, roughness: 0.6 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.3), bodyMat);
-    base.position.y = 0.5; base.castShadow = true; g.add(base);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.85, 4), roofMat);
-    roof.position.y = 1.42; roof.rotation.y = Math.PI/4; roof.castShadow = true; g.add(roof);
-    g.position.set(c.x, 0, c.z);
-    g.userData = { buildingId: c.id, roofMat, baseMat: bodyMat, roof };
-    scene.add(g);
-    buildingMeshes[c.id] = g;
-  }
-  updateBuildingsVisual();
-}
-function updateBuildingsVisual() {
-  for (const id of Object.keys(buildingMeshes)) {
-    const lvl = state.buildings[id] || 0;
-    const g = buildingMeshes[id];
-    const s = lvl === 0 ? 0.3 : (0.85 + lvl * 0.09);
-    g.scale.setScalar(s);
-    g.visible = true;
-    const rm = g.userData.roofMat;
-    if (lvl === 0) { rm.color.setHex(0x222222); rm.emissive = new THREE.Color(0x000000); }
-    else if (lvl >= 8) { rm.emissive = new THREE.Color(rm.color); rm.emissiveIntensity = 0.4; }
-  }
-}
-
 function initThree() {
   const container = document.getElementById('canvas-container');
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x04050c);
-  scene.fog = new THREE.Fog(0x04050c, 12, 32);
-
+  const z = ZONES[state.zone] || ZONES[0];
+  scene.background = new THREE.Color(z.fog);
+  scene.fog = new THREE.Fog(z.fog, 12, 32);
   camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 80);
   camera.position.set(0, 3.6, 9.5);
   camera.lookAt(0, 1.1, -2);
-
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -933,12 +830,10 @@ function initThree() {
   const c2 = new THREE.PointLight(0xff007a, 1.3, 16); c2.position.set(4, 3, -2); scene.add(c2);
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 30),
-    new THREE.MeshStandardMaterial({ color: 0x0a0f1a, roughness: 0.9, metalness: 0.15 }));
+    new THREE.MeshStandardMaterial({ color: z.color, roughness: 0.9, metalness: 0.15 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const grid = new THREE.GridHelper(40, 40, 0x1f2a44, 0x131a2c);
+  const grid = new THREE.GridHelper(40, 40, z.grid, 0x131a2c);
   grid.position.y = 0.01; scene.add(grid);
-
-  buildEstate();
 
   playerGroup = buildHumanoid({ skin: 0xf0c098, hair: 0x2b1b12, cloth: 0x2b4c7e });
   playerParts = playerGroup.userData;
@@ -976,9 +871,7 @@ function showDmg(amount, type) {
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = clock.getDelta();
-  const t = clock.elapsedTime;
-
+  const dt = clock.getDelta(); const t = clock.elapsedTime;
   if (playerGroup && playerParts) {
     const p = playerParts;
     playerGroup.position.y = Math.sin(t * 2.1) * 0.018;
@@ -986,54 +879,42 @@ function animate() {
     p.armL.upper.rotation.x = 0.15 + Math.sin(t * 2.1) * 0.04;
     if (attackAnim > 0) {
       attackAnim = Math.max(0, attackAnim - dt);
-      const prog = 1 - attackAnim / 0.34;
-      const sw = Math.sin(prog * Math.PI);
-      p.torso.rotation.y = -sw * 0.55;
-      p.armR.shoulder.rotation.x = -sw * 1.9;
-      playerGroup.position.z = -sw * 0.45;
-      playerGroup.position.x = -1.4 + sw * 0.55;
+      const prog = 1 - attackAnim / 0.34; const sw = Math.sin(prog * Math.PI);
+      p.torso.rotation.y = -sw * 0.55; p.armR.shoulder.rotation.x = -sw * 1.9;
+      playerGroup.position.z = -sw * 0.45; playerGroup.position.x = -1.4 + sw * 0.55;
     } else {
-      p.torso.rotation.y = 0;
-      p.armR.shoulder.rotation.x = 0;
-      playerGroup.position.z = 0;
-      playerGroup.position.x = -1.4;
+      p.torso.rotation.y = 0; p.armR.shoulder.rotation.x = 0;
+      playerGroup.position.z = 0; playerGroup.position.x = -1.4;
     }
   }
-
   if (enemyGroup && enemyParts) {
     const e = enemyParts;
     enemyGroup.position.y = Math.sin(t * 1.8 + 1) * 0.018;
     if (enemyAttackAnim > 0) {
       enemyAttackAnim = Math.max(0, enemyAttackAnim - dt);
-      const prog = 1 - enemyAttackAnim / 0.34;
-      const sw = Math.sin(prog * Math.PI);
-      e.torso.rotation.y = sw * 0.5;
-      e.armR.shoulder.rotation.x = -sw * 1.8;
+      const prog = 1 - enemyAttackAnim / 0.34; const sw = Math.sin(prog * Math.PI);
+      e.torso.rotation.y = sw * 0.5; e.armR.shoulder.rotation.x = -sw * 1.8;
       enemyGroup.position.x = 1.4 - sw * 0.5;
     } else {
-      e.torso.rotation.y = 0;
-      e.armR.shoulder.rotation.x = -0.25 + Math.sin(t * 1.8 + 1) * 0.05;
+      e.torso.rotation.y = 0; e.armR.shoulder.rotation.x = -0.25 + Math.sin(t * 1.8 + 1) * 0.05;
       enemyGroup.position.x = state.enemyIsBoss ? 1.55 : 1.4;
     }
     if (enemyFlash > 0) {
       enemyFlash = Math.max(0, enemyFlash - dt);
       const f = enemyFlash / 0.24;
       enemyGroup.scale.setScalar((state.enemyIsBoss ? 1.45 : 1) + f * 0.05);
-      e.armorMat.emissive.setHex(0xff2a6d);
-      e.armorMat.emissiveIntensity = f * 1.6;
+      e.armorMat.emissive.setHex(0xff2a6d); e.armorMat.emissiveIntensity = f * 1.6;
     } else {
       enemyGroup.scale.setScalar(state.enemyIsBoss ? 1.45 : 1);
       e.armorMat.emissiveIntensity = 0;
     }
   }
-
   if (camShake > 0) {
     camShake = Math.max(0, camShake - dt);
     camera.position.x = (Math.random()-0.5) * camShake * 0.35;
     camera.position.y = 3.6 + (Math.random()-0.5) * camShake * 0.25;
   } else {
-    camera.position.x = 0;
-    camera.position.y = 3.6;
+    camera.position.x = 0; camera.position.y = 3.6;
   }
   camera.lookAt(0, 1.1, -2);
   renderer.render(scene, camera);
@@ -1043,21 +924,18 @@ function animate() {
 function updateUI() {
   const maxHp = getMaxHp();
   if (state.hp > maxHp) state.hp = maxHp;
-  document.getElementById('hud-lvl').textContent = `Ур.${state.level}/100`;
+  document.getElementById('hud-lvl').textContent = 'Lv.' + state.level;
   document.getElementById('hud-atk').textContent = getTotalAtk();
   document.getElementById('hud-def').textContent = getTotalDef();
   document.getElementById('hp-fill').style.width = Math.max(0, Math.min(100, (state.hp / maxHp) * 100)) + '%';
   document.getElementById('hp-txt').textContent = `${Math.max(0, Math.floor(state.hp))}/${maxHp}`;
-  const prog = state.killsGoal > 0 ? Math.min(100, state.killsInLevel / state.killsGoal * 100) : 100;
-  document.getElementById('level-fill').style.width = prog + '%';
-  document.getElementById('level-txt').textContent = state.killsGoal >= 999 ? 'MAX' : `${state.killsInLevel}/${state.killsGoal}`;
-
+  document.getElementById('xp-fill').style.width = Math.max(0, Math.min(100, (state.xp / state.xpNext) * 100)) + '%';
+  document.getElementById('xp-txt').textContent = `XP ${Math.floor(state.xp)}/${state.xpNext}`;
   document.getElementById('hud-gold').textContent = fmt(state.gold);
-  document.getElementById('hud-wood').textContent = fmt(state.wood);
-  document.getElementById('hud-stone').textContent = fmt(state.stone);
-  document.getElementById('hud-iron').textContent = fmt(state.iron);
-  document.getElementById('hud-food').textContent = fmt(state.food);
-  document.getElementById('hud-crystal').textContent = fmt(state.crystals);
+  document.getElementById('hud-ore').textContent = fmt(state.ore);
+  document.getElementById('hud-herb').textContent = fmt(state.herb);
+  document.getElementById('hud-fish').textContent = fmt(state.fish);
+  document.getElementById('hud-usdt').textContent = state.usdt.toFixed(2);
 
   const tp = document.getElementById('target-pill');
   tp.classList.toggle('boss', state.enemyIsBoss);
@@ -1066,92 +944,32 @@ function updateUI() {
     document.getElementById('tgt-lvl').textContent = 'Lv.' + state.level;
     document.getElementById('target-hp-fill').style.width = Math.max(0, (state.enemy.hp / state.enemy.maxHp) * 100) + '%';
   }
-
   document.getElementById('potion-cnt').textContent = state.potions;
-  document.getElementById('fab-auto').classList.toggle('active', state.autoAttack);
+  document.getElementById('fab-auto').classList.toggle('active', state.afkActive);
 
-  // Боевая вкладка
-  document.getElementById('b-lvl').textContent = state.level;
-  document.getElementById('b-kills').textContent = state.killsInLevel;
-  document.getElementById('b-goal').textContent = state.killsGoal >= 999 ? '∞' : state.killsGoal;
-  document.getElementById('b-type').textContent = state.enemyIsBoss ? '👹 Босс' : 'Обычный';
-  if (state.enemy) {
-    document.getElementById('b-reward-info').textContent =
-      `Награда: ${fmt(state.enemy.rewardGold)} 💰${state.enemy.isBoss ? ', +2 💎' : ''}`;
-  }
+  const z = ZONES[state.zone];
+  document.getElementById('zone-btn').textContent = `🌌 Земля ${state.zone+1}: ${z.name}`;
+  document.getElementById('b-zone').textContent = z.name;
+  document.getElementById('b-type').textContent = state.enemyIsBoss ? '👹 Босс' : 'Обычный враг';
+  if (state.enemy) document.getElementById('b-reward').textContent = `${fmt(state.enemy.rewardGold)} 💰`;
 
-  // Производство
-  const r = prodRate();
-  document.getElementById('rate-gold').textContent = r.gold.toFixed(1);
-  document.getElementById('rate-wood').textContent = r.wood.toFixed(1);
-  document.getElementById('rate-stone').textContent = r.stone.toFixed(1);
-  document.getElementById('rate-iron').textContent = r.iron.toFixed(1);
-  document.getElementById('rate-food').textContent = r.food.toFixed(1);
+  document.getElementById('g-ore').textContent = fmt(state.ore);
+  document.getElementById('g-herb').textContent = fmt(state.herb);
+  document.getElementById('g-fish').textContent = fmt(state.fish);
+  document.getElementById('afk-status').textContent = state.afkActive ? 'Вкл' : 'Выкл';
+  document.getElementById('afk-rate').textContent = (0.5 + state.level * 0.1).toFixed(1) + ' 💰/сек';
 
-  // Герой
-  document.getElementById('h-atk').textContent = getTotalAtk();
-  document.getElementById('h-def').textContent = getTotalDef();
-  document.getElementById('h-hp').textContent = maxHp;
-  document.getElementById('h-barr').textContent = state.buildings.barracks * 5;
-  document.getElementById('h-wall').textContent = state.buildings.wall * 3;
-  document.getElementById('h-temple').textContent = state.buildings.temple * 20;
-
-  // Ежедневка
-  const ready = Date.now() - state.lastDaily >= 86400000;
-  const dbtn = document.getElementById('btn-daily');
-  dbtn.disabled = !ready;
-  dbtn.textContent = ready
-    ? 'Забрать (+500 💰, +100 🪵, +50 🪨, +3 🧪)'
-    : `⏳ Через ${Math.ceil((86400000 - (Date.now() - state.lastDaily)) / 3600000)} ч`;
-
-  // Таймер рынка
-  const mt = Math.ceil((60000 - (Date.now() - state.lastMarketUpdate)) / 1000);
-  const mtel = document.getElementById('market-timer');
-  if (mtel) mtel.textContent = `До следующего обновления: ${Math.max(0, mt)}с`;
+  document.getElementById('arena-rating').textContent = state.arenaRating;
+  document.getElementById('usdt-balance').textContent = state.usdt.toFixed(2);
 }
 
-function renderBuildings() {
-  const el = document.getElementById('buildings-list');
-  el.innerHTML = BUILDINGS.map(b => {
-    const cur = state.buildings[b.id] || 0;
-    const cost = buildCost(b, cur);
-    const costHtml = Object.keys(cost).map(k => {
-      const ok = (state[k] || 0) >= cost[k];
-      return `<span class="${ok ? 'ok' : 'no'}">${RESOURCES[k]?.icon || k} ${fmt(cost[k])}</span>`;
-    }).join(' ');
+function renderCraft() {
+  const el = document.getElementById('craft-list');
+  el.innerHTML = Object.values(EQUIP).filter(eq => eq.price > 0).map(eq => {
+    const owned = state.inventory.includes(eq.name) || Object.values(state.equip).includes(Object.keys(EQUIP).find(k => EQUIP[k] === eq));
     return `<div class="item-row">
-      <div>
-        <b>${b.name}<span class="lvl-pill">${cur}/10</span></b>
-        <div class="muted">${b.desc} × ${cur}</div>
-        <div class="cost-tag">${cur >= 10 ? '✅ Максимум' : costHtml}</div>
-      </div>
-      <button class="btn ${canAfford(cost) && cur < 10 ? 'cyan' : ''}" data-build="${b.id}" ${cur >= 10 ? 'disabled' : ''}>
-        ${cur === 0 ? 'Построить' : (cur >= 10 ? 'MAX' : 'Улучшить')}
-      </button>
-    </div>`;
-  }).join('');
-}
-
-function renderMarket() {
-  const el = document.getElementById('market-list');
-  const list = ['wood','stone','iron','food'];
-  el.innerHTML = list.map(res => {
-    const info = RESOURCES[res];
-    const bp = buyPrice(res);
-    const sp = sellPrice(res);
-    const mult = state.marketPrices[res];
-    const trend = mult > 1.08 ? '📈' : (mult < 0.92 ? '📉' : '➡️');
-    return `<div class="item-row">
-      <div>
-        <b>${info.icon} ${info.name}</b>
-        <div class="muted">Цена: ×${mult.toFixed(2)} ${trend} · У вас: ${fmt(state[res])}</div>
-        <div class="muted" style="font-size:10px;">Купить: ${bp} 💰 / Продать: ${sp} 💰</div>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:3px;">
-        <button class="btn cyan small" data-buy-res="${res}" data-amount="1">Купить 1</button>
-        <button class="btn cyan small" data-buy-res="${res}" data-amount="10">Купить 10</button>
-        <button class="btn pink small" data-sell-res="${res}" data-amount="10">Продать 10</button>
-      </div>
+      <div><b>${eq.icon} ${eq.name}</b><div class="muted">${eq.atk ? 'АТК +' + eq.atk + ' ' : ''}${eq.def ? 'ЗАЩ +' + eq.def + ' ' : ''}${eq.hp ? 'HP +' + eq.hp : ''}</div></div>
+      <button class="btn ${owned ? '' : 'cyan'}" data-craft="${Object.keys(EQUIP).find(k => EQUIP[k] === eq)}" ${owned ? 'disabled' : ''}>${owned ? '✅' : eq.price + ' 💰'}</button>
     </div>`;
   }).join('');
 }
@@ -1161,76 +979,43 @@ function renderEquip() {
   const slots = { weapon:'Оружие', armor:'Броня', helmet:'Шлем' };
   let html = '';
   for (const slot of Object.keys(slots)) {
-    const id = state.equip[slot];
-    const it = EQUIP[id];
-    if (it) {
-      html += `<div class="item-row">
-        <div><b>${it.icon} ${it.name}</b><div class="muted">${slots[slot]}: ${it.atk ? 'АТК +' + it.atk + ' ' : ''}${it.def ? 'ЗАЩ +' + it.def + ' ' : ''}${it.hp ? 'HP +' + it.hp : ''}</div></div>
-      </div>`;
-    } else {
-      html += `<div class="item-row"><div class="muted">${slots[slot]}: пусто</div></div>`;
-    }
+    const it = EQUIP[state.equip[slot]];
+    if (it) html += `<div class="item-row"><div><b>${it.icon} ${it.name}</b><div class="muted">${slots[slot]}</div></div></div>`;
+    else html += `<div class="item-row"><div class="muted">${slots[slot]}: пусто</div></div>`;
   }
   const eq = getEqTotals();
-  html += `<div class="muted" style="margin-top:6px;">Бонусы от экипировки: ⚔️ +${eq.atk}, 🛡️ +${eq.def}, ❤️ +${eq.hp}</div>`;
+  html += `<div class="muted" style="margin-top:6px;">Бонусы: ⚔️ +${eq.atk}, 🛡️ +${eq.def}, ❤️ +${eq.hp}</div>`;
   el.innerHTML = html;
 }
 
-function renderShop() {
-  const el = document.getElementById('shop-list');
-  el.innerHTML = SHOP_ITEMS.map(it => {
-    const def = it.name ? it : EQUIP[it.id];
-    if (!def) return '';
-    const cur = it.currency === 'gold' ? '💰' : '🪵';
-    const owned = !it.consumable && state.inventory.includes(it.id);
+function renderQuests() {
+  const q = state.quests;
+  document.getElementById('quests-list').innerHTML = `
+    <div class="item-row">
+      <div><b>Убить 5 врагов</b><div class="muted">${Math.min(q.kills, q.killsGoal)}/${q.killsGoal} · +400 💰</div></div>
+      <button class="btn gold" id="claim-q-kills" ${q.claimedKills || q.kills < q.killsGoal ? 'disabled' : ''}>${q.claimedKills ? '✅' : 'Забрать'}</button>
+    </div>
+    <div class="item-row">
+      <div><b>Добыть 3 ресурса</b><div class="muted">${Math.min(q.gathers, q.gathersGoal)}/${q.gathersGoal} · +5 ⛏️</div></div>
+      <button class="btn gold" id="claim-q-gathers" ${q.claimedGathers || q.gathers < q.gathersGoal ? 'disabled' : ''}>${q.claimedGathers ? '✅' : 'Забрать'}</button>
+    </div>
+  `;
+}
+
+function renderMarket() {
+  const el = document.getElementById('market-list');
+  const list = [
+    { id:'ore', name:'⛏️ Руда', price:15 },
+    { id:'herb', name:'🌿 Травы', price:25 },
+    { id:'fish', name:'🐟 Рыба', price:40 },
+  ];
+  el.innerHTML = list.map(r => {
+    const have = state[r.id];
     return `<div class="item-row">
-      <div><b>${it.name || (def.icon + ' ' + def.name)}</b><div class="muted">${it.desc || ((def.atk ? 'АТК +' + def.atk + ' ' : '') + (def.def ? 'ЗАЩ +' + def.def + ' ' : '') + (def.hp ? 'HP +' + def.hp : ''))}</div></div>
-      <button class="btn cyan" data-shop="${it.id}" ${owned ? 'disabled' : ''}>${owned ? 'Куплено' : it.price + ' ' + cur}</button>
+      <div><b>${r.name}</b><div class="muted">Цена: ${r.price} 💰 · У вас: ${fmt(have)}</div></div>
+      <button class="btn pink small" data-sell="${r.id}">Продать 1</button>
     </div>`;
   }).join('');
-}
-
-function buyShopItem(id) {
-  const it = SHOP_ITEMS.find(x => x.id === id);
-  if (!it) return;
-  if (!it.consumable && state.inventory.includes(it.id)) { toast('Уже есть'); return; }
-  if (it.currency === 'gold') {
-    if (state.gold < it.price) { toast('Мало 💰'); return; }
-    state.gold -= it.price;
-  } else {
-    if (state.wood < it.price) { toast('Мало 🪵'); return; }
-    state.wood -= it.price;
-  }
-  if (it.consumable) {
-    if (it.id === 'potion') state.potions += 1;
-    if (it.id === 'potion5') state.potions += 5;
-  } else {
-    state.inventory.push(it.id);
-    const def = EQUIP[it.id];
-    state.equip[def.slot] = it.id;
-    updatePlayerVisual();
-  }
-  addLog(`🛒 Куплено: ${it.name || EQUIP[it.id].name}`);
-  toast('Куплено!');
-  renderShop(); renderEquip(); updateUI(); save();
-}
-
-function applyPromo() {
-  const inp = document.getElementById('promo-input');
-  const code = (inp.value || '').trim().toUpperCase();
-  if (!code) return;
-  if (state.usedPromos.includes(code)) { toast('Уже использован'); return; }
-  const p = PROMOS[code];
-  if (!p) { toast('Неверный промокод'); return; }
-  for (const k of Object.keys(p)) {
-    if (k === 'crystals') state.crystals += p[k];
-    else state[k] = (state[k] || 0) + p[k];
-  }
-  state.usedPromos.push(code);
-  inp.value = '';
-  addLog(`🎟️ Промокод ${code} активирован`);
-  toast('Промокод принят!');
-  updateUI(); save();
 }
 
 // ================== SAVE / LOAD ==================
@@ -1254,24 +1039,23 @@ function load() {
         const data = JSON.parse(raw);
         const def = defaultState();
         state = Object.assign({}, def, data);
-        state.buildings = Object.assign(def.buildings, data.buildings || {});
         state.equip = Object.assign(def.equip, data.equip || {});
-        state.buffs = Object.assign(def.buffs, data.buffs || {});
-        state.marketPrices = Object.assign(def.marketPrices, data.marketPrices || {});
+        state.quests = Object.assign(def.quests, data.quests || {});
         if (!Array.isArray(state.inventory)) state.inventory = [];
+        if (!Array.isArray(state.companions)) state.companions = [];
         if (!Array.isArray(state.usedPromos)) state.usedPromos = [];
         if (!Array.isArray(state.log)) state.log = [];
-      } catch (e) { console.error(e); }
+        // AFK оффлайн-доход
+        if (state.afkActive) {
+          const elapsed = Math.min(3600, (Date.now() - (state.lastSave || Date.now())) / 1000);
+          const gain = Math.floor((0.5 + state.level * 0.1) * elapsed);
+          if (gain > 0) { state.gold += gain; addLog(`🤖 AFK-доход: +${fmt(gain)} 💰`); }
+        }
+      } catch (e) {}
     }
     if (!state.enemy || !state.enemy.hp) spawnEnemy();
-    tickProduction();
-    updateBuildingsVisual();
-    renderBuildings();
-    renderMarket();
-    renderEquip();
-    renderShop();
-    updateUI();
-    addLog('Добро пожаловать в ИМПЕРИЮ! Промокод: IMPERIA');
+    renderCraft(); renderEquip(); renderQuests(); renderMarket(); updateUI();
+    addLog('Добро пожаловать в WAR LANDS! Промокод: WARLANDS');
   };
   if (tg.initData && tg.CloudStorage) {
     try {
@@ -1284,10 +1068,10 @@ function load() {
 const drawer = document.getElementById('drawer');
 const tabTitles = {
   battle: '⚔️ Бой и Прогресс',
-  estate: '🏰 Поместье',
-  market: '💱 Рынок',
-  hero: '🛡️ Герой',
-  shop: '🛒 Магазин',
+  gather: '⛏️ Добыча и AFK',
+  craft: '⚒️ Крафт и Экипировка',
+  arena: '🏟️ Арена и Квесты',
+  market: '💱 Рынок и USDT',
 };
 function openTab(tab) {
   document.querySelectorAll('#dock button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -1295,10 +1079,10 @@ function openTab(tab) {
   document.getElementById('pane-' + tab).classList.add('active');
   document.getElementById('drawer-title').textContent = tabTitles[tab] || 'Меню';
   drawer.classList.add('open');
-  if (tab === 'estate') renderBuildings();
+  if (tab === 'gather') updateUI();
+  if (tab === 'craft') { renderCraft(); renderEquip(); }
+  if (tab === 'arena') renderQuests();
   if (tab === 'market') renderMarket();
-  if (tab === 'hero') renderEquip();
-  if (tab === 'shop') renderShop();
 }
 document.querySelectorAll('#dock button').forEach(btn => {
   btn.onclick = () => {
@@ -1310,29 +1094,47 @@ document.querySelectorAll('#dock button').forEach(btn => {
 document.getElementById('drawer-close').onclick = () => drawer.classList.remove('open');
 
 document.getElementById('fab-attack').onclick = () => playerAttack();
-document.getElementById('fab-auto').onclick = () => { state.autoAttack = !state.autoAttack; updateUI(); save(); };
+document.getElementById('fab-auto').onclick = toggleAfk;
 document.getElementById('fab-potion').onclick = usePotion;
-document.getElementById('btn-promo').onclick = applyPromo;
-document.getElementById('btn-daily').onclick = () => {
-  if (Date.now() - state.lastDaily < 86400000) return;
-  state.lastDaily = Date.now();
-  state.gold += 500; state.wood += 100; state.stone += 50; state.potions += 3;
-  addLog('🎁 Ежедневный бонус получен');
-  toast('Бонус получен!');
+document.getElementById('btn-afk').onclick = toggleAfk;
+document.getElementById('btn-arena').onclick = arenaFight;
+document.getElementById('btn-promo').onclick = () => {
+  const inp = document.getElementById('promo-input');
+  const code = (inp.value || '').trim().toUpperCase();
+  if (!code) return;
+  if (state.usedPromos.includes(code)) { toast('Уже использован'); return; }
+  const p = PROMOS[code];
+  if (!p) { toast('Неверный промокод'); return; }
+  for (const k of Object.keys(p)) state[k] = (state[k] || 0) + p[k];
+  state.usedPromos.push(code); inp.value = '';
+  addLog(`🎟️ Промокод ${code} активирован`); toast('Промокод принят!');
+  updateUI(); save();
+};
+document.getElementById('zone-btn').onclick = () => {
+  state.zone = (state.zone + 1) % ZONES.length;
+  const z = ZONES[state.zone];
+  scene.background = new THREE.Color(z.fog);
+  scene.fog.color = new THREE.Color(z.fog);
+  spawnEnemy();
+  addLog(`🌌 Переход в локацию: ${z.name}`);
   updateUI(); save();
 };
 
 drawer.addEventListener('click', (e) => {
-  const target = e.target.closest('[data-build],[data-buy-res],[data-sell-res],[data-shop],[data-pack]');
+  const target = e.target.closest('[data-gather],[data-craft],[data-sell],#claim-q-kills,#claim-q-gathers');
   if (!target) return;
-  if (target.dataset.build) upgradeBuilding(target.dataset.build);
-  else if (target.dataset.buyRes) buyResource(target.dataset.buyRes, +target.dataset.amount);
-  else if (target.dataset.sellRes) sellResource(target.dataset.sellRes, +target.dataset.amount);
-  else if (target.dataset.shop) buyShopItem(target.dataset.shop);
-  else if (target.dataset.pack) {
-    const link = `https://t.me/${BOT_USERNAME}?start=buy_${target.dataset.pack}`;
-    if (tg.openTelegramLink) tg.openTelegramLink(link); else window.open(link, '_blank');
-    toast('Переход к оплате Stars (демо — промокоды)');
+  if (target.dataset.gather) gatherResource(target.dataset.gather);
+  else if (target.dataset.craft) craftItem(target.dataset.craft);
+  else if (target.dataset.sell) {
+    const res = target.dataset.sell;
+    const price = res === 'ore' ? 15 : res === 'herb' ? 25 : 40;
+    if (state[res] >= 1) { state[res] -= 1; state.gold += price; addLog(`💱 Продано 1 ${res} за ${price} 💰`); updateUI(); save(); }
+  } else if (target.id === 'claim-q-kills' && !state.quests.claimedKills && state.quests.kills >= state.quests.killsGoal) {
+    state.quests.claimedKills = true; state.gold += 400;
+    toast('Квест выполнен: +400 💰'); renderQuests(); updateUI(); save();
+  } else if (target.id === 'claim-q-gathers' && !state.quests.claimedGathers && state.quests.gathers >= state.quests.gathersGoal) {
+    state.quests.claimedGathers = true; state.ore += 5;
+    toast('Квест выполнен: +5 ⛏️'); renderQuests(); updateUI(); save();
   }
 });
 
@@ -1354,24 +1156,13 @@ let lastUI = 0;
 
 function loop() {
   const now = Date.now();
-  tickProduction();
-  tickMarket();
-
+  tickAfk();
   if (state.hp > 0 && state.enemy && state.enemy.hp > 0) {
     const interval = state.enemyIsBoss ? 2000 : 2500;
-    if (now - lastEnemyHit >= interval) {
-      lastEnemyHit = now;
-      enemyAttack();
-    }
-    if (state.autoAttack && now - lastAuto >= 900) {
-      lastAuto = now;
-      playerAttack();
-    }
+    if (now - lastEnemyHit >= interval) { lastEnemyHit = now; enemyAttack(); }
+    if (state.autoAttack && now - lastAuto >= 900) { lastAuto = now; playerAttack(); }
   }
-  if (now - lastUI > 250) {
-    lastUI = now;
-    updateUI();
-  }
+  if (now - lastUI > 250) { lastUI = now; updateUI(); }
   saveThrottled();
 }
 
