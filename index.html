@@ -3,217 +3,267 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>NEON MERGE — Кибер-Синдикат</title>
+<title>NEON LEGENDS 3D — Кибер-Синдикат</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
     margin: 0; padding: 0; height: 100%;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(circle at top, #1a103c 0%, #090a10 70%);
-    color: #eef2ff; overflow: hidden;
+    background: #070812; color: #eef2ff; overflow: hidden;
   }
-  body {
-    max-width: 520px; margin: 0 auto;
-    display: flex; flex-direction: column; height: 100vh;
+  #canvas-container { position: fixed; inset: 0; z-index: 0; }
+  #fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+
+  #ui-top {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    background: linear-gradient(180deg, rgba(8,10,20,0.95), rgba(8,10,20,0.75));
+    backdrop-filter: blur(6px);
+    padding: 8px 10px 6px;
+    border-bottom: 1px solid #1e2440;
   }
-  .topbar {
-    padding: 10px 12px; background: rgba(15, 18, 30, 0.9);
-    border-bottom: 1px solid #2b2f45;
-    display: flex; justify-content: space-between; align-items: center;
+  .top-row { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+  .stat { font-size: 11px; color: #8b95b5; text-align: center; flex: 1; }
+  .stat b { display: block; font-size: 13px; color: #eef2ff; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 10px; }
+  .hp-bar-big { height: 8px; background: #151a2c; border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+  #ui-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #00c6ff, #00ff9d); transition: width 0.15s; }
+  .currencies .stat b { color: #ffd700; }
+  .currencies .stat:nth-child(2) b { color: #ff4da6; }
+  .currencies .stat:nth-child(3) b { color: #00f0ff; font-size: 11px; }
+
+  #ui-bottom {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    max-height: 58vh; display: flex; flex-direction: column;
+  }
+  #panel-container {
+    flex: 1; overflow-y: auto;
+    background: rgba(8,10,18,0.92);
     backdrop-filter: blur(8px);
+    border-top: 1px solid #2a3050;
+    border-radius: 16px 16px 0 0;
+    padding: 10px;
   }
-  .stat-box { text-align: center; flex: 1; }
-  .stat-box .lbl { font-size: 10px; color: #8b95b5; text-transform: uppercase; letter-spacing: 0.5px; }
-  .stat-box .val { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: #00f0ff; }
-  .stat-box .val.gem { color: #ff007a; }
-  .stat-box .val.chip { color: #ffd700; }
+  #tabs {
+    display: flex; background: #0b0e18; border-top: 1px solid #1e2440;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  }
+  #tabs button {
+    flex: 1; background: transparent; color: #8b95b5; border: none;
+    padding: 7px 2px; border-radius: 8px; font-size: 10px; font-weight: 600; cursor: pointer;
+  }
+  #tabs button.active { background: #1a2038; color: #00f0ff; }
 
-  .content { flex: 1; overflow-y: auto; padding: 10px; padding-bottom: 80px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
 
-  /* Boss */
-  .boss-card {
-    background: linear-gradient(135deg, #25163a, #151829);
-    border: 1px solid #442a6e; border-radius: 14px; padding: 10px; margin-bottom: 10px;
-    box-shadow: 0 0 15px rgba(255, 0, 122, 0.15);
+  .enemy-card {
+    background: #141829; border: 1px solid #2a3150; border-radius: 12px;
+    padding: 10px; margin-bottom: 8px;
   }
-  .boss-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
-  .boss-name { font-weight: 700; color: #ff4da6; }
-  .hp-bar { height: 12px; background: #0d0f18; border-radius: 6px; overflow: hidden; border: 1px solid #3a2d55; }
-  .hp-fill { height: 100%; background: linear-gradient(90deg, #ff007a, #ff7b00); transition: width 0.15s; }
-  .boss-btn {
-    width: 100%; margin-top: 8px; background: #ff007a; color: #fff; border: none;
-    padding: 8px; border-radius: 8px; font-weight: 700; cursor: pointer;
-    box-shadow: 0 4px 12px rgba(255,0,122,0.3);
-  }
-  .boss-btn:active { transform: scale(0.98); }
+  .enemy-card.boss { border-color: #6a2a8a; background: #1a1028; }
+  .enemy-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; }
+  .hp-bar { height: 10px; background: #0d0f18; border-radius: 5px; overflow: hidden; border: 1px solid #2a3150; }
+  .hp-fill { height: 100%; transition: width 0.15s; }
+  .hp-fill.red { background: linear-gradient(90deg, #ff2a6d, #ff7b00); }
+  .hp-fill.purple { background: linear-gradient(90deg, #aa00ff, #ff00aa); }
+  .hp-text { font-size: 10px; color: #8b95b5; text-align: right; margin-top: 3px; font-variant-numeric: tabular-nums; }
 
-  /* Grid 4x4 */
-  .grid {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
-    margin-bottom: 10px;
-  }
-  .cell {
-    aspect-ratio: 1; border-radius: 12px; background: #121524;
-    border: 1px solid #242942; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; cursor: pointer;
-    position: relative; transition: transform 0.1s, box-shadow 0.2s;
-    font-size: 22px;
-  }
-  .cell:active { transform: scale(0.95); }
-  .cell.filled { border-color: #00f0ff; background: #151b30; box-shadow: inset 0 0 10px rgba(0,240,255,0.15); }
-  .cell.selected { border: 2px solid #ffd700; box-shadow: 0 0 14px rgba(255,215,0,0.5); }
-  .cell .tier-lbl { font-size: 9px; color: #8b95b5; margin-top: 2px; }
-  .cell .inc-lbl { font-size: 9px; color: #00f0ff; }
-  .cell.pop { animation: pop 0.25s ease-out; }
-  @keyframes pop { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
-
-  .action-row { display: flex; gap: 8px; margin-bottom: 10px; }
   .btn {
-    flex: 1; padding: 10px; border-radius: 10px; border: none; font-weight: 700;
-    font-size: 13px; cursor: pointer; color: #fff; background: #2a2e45;
+    border: none; border-radius: 8px; font-weight: 700; cursor: pointer;
+    color: #fff; background: #2a2e45; padding: 8px 10px; font-size: 12px;
   }
+  .btn:active { transform: scale(0.97); }
+  .btn.big { padding: 12px; font-size: 14px; }
+  .btn.small { padding: 5px 8px; font-size: 11px; }
   .btn.cyan { background: linear-gradient(135deg, #00c6ff, #0072ff); }
   .btn.pink { background: linear-gradient(135deg, #ff007a, #b8005c); }
   .btn.gold { background: linear-gradient(135deg, #f7971e, #ffd200); color: #111; }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
-  /* Tabs */
-  .tabs {
-    position: fixed; bottom: 0; left: 0; right: 0; max-width: 520px; margin: 0 auto;
-    background: #101322; border-top: 1px solid #2b2f45;
-    display: flex; padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-    gap: 6px; z-index: 20;
-  }
-  .tabs button {
-    flex: 1; background: transparent; color: #8b95b5; border: none;
-    padding: 8px 4px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
-  }
-  .tabs button.active { background: #232842; color: #00f0ff; }
+  .row-btns { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+  .row-btns .btn.big { flex: 1; }
 
-  .panel { display: none; }
-  .panel.active { display: block; }
-
-  .card {
-    background: #141829; border: 1px solid #262c46; border-radius: 12px;
-    padding: 12px; margin-bottom: 10px;
+  .buff-list { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .buff-chip {
+    font-size: 10px; padding: 3px 6px; border-radius: 10px;
+    background: rgba(0,240,255,0.12); border: 1px solid rgba(0,240,255,0.35); color: #9ff;
   }
-  .card h3 { margin: 0 0 8px; font-size: 14px; color: #00f0ff; }
-  .row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; }
-  .promo-row { display: flex; gap: 6px; }
+  .combat-log { font-size: 10px; color: #8b95b5; max-height: 70px; overflow-y: auto; }
+  .log-line { padding: 2px 0; border-bottom: 1px dashed #1a1f33; }
+
+  .stats-line { font-size: 11px; color: #b8c2e0; margin-bottom: 8px; }
+  .equip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .equip-slot {
+    background: #141829; border: 1px solid #2a3150; border-radius: 10px; padding: 8px;
+  }
+  .slot-title { font-size: 10px; color: #8b95b5; margin-bottom: 3px; }
+  .slot-item { font-size: 12px; font-weight: 700; margin-bottom: 2px; }
+  .slot-desc { font-size: 10px; color: #8b95b5; margin-bottom: 4px; }
+
+  .inv-item, .shop-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    background: #121628; border: 1px solid #232a44; border-radius: 8px;
+    padding: 7px 8px; margin-bottom: 6px; font-size: 11px;
+  }
+  .muted { color: #8b95b5; font-size: 10px; }
+  .empty { color: #8b95b5; font-size: 12px; text-align: center; padding: 12px; }
+  h4 { margin: 8px 0 6px; font-size: 13px; color: #00f0ff; }
+
+  .card { background: #141829; border: 1px solid #2a3150; border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .pack-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .promo-row { display: flex; gap: 6px; margin-top: 6px; }
   .promo-row input {
-    flex: 1; background: #0b0e18; border: 1px solid #2b2f45; color: #fff;
-    padding: 8px; border-radius: 8px; font-size: 13px; user-select: text;
+    flex: 1; background: #0b0e18; border: 1px solid #2a3150; color: #fff;
+    padding: 7px; border-radius: 8px; font-size: 12px; user-select: text;
   }
+  #daily-btn { width: 100%; margin-bottom: 8px; }
+
+  .dmg-num {
+    position: fixed; font-weight: 800; font-size: 16px; color: #ff4d6d;
+    text-shadow: 0 0 6px #000; animation: floatUp 0.85s ease-out forwards;
+    pointer-events: none; z-index: 20;
+  }
+  .dmg-num.crit { color: #ffd700; font-size: 20px; }
+  @keyframes floatUp {
+    0% { transform: translateY(0) scale(1); opacity: 1; }
+    100% { transform: translateY(-60px) scale(1.2); opacity: 0; }
+  }
+
   .toast {
-    position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
-    background: rgba(20, 25, 45, 0.95); border: 1px solid #00f0ff;
-    color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 12px;
+    position: fixed; top: 80px; left: 50%; transform: translateX(-50%);
+    background: rgba(20,25,45,0.96); border: 1px solid #00f0ff;
+    color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 12px;
     z-index: 100; opacity: 0; transition: opacity 0.25s; pointer-events: none;
+    max-width: 90%; text-align: center;
   }
   .toast.show { opacity: 1; }
 </style>
 </head>
 <body>
 
-<div class="topbar">
-  <div class="stat-box">
-    <div class="lbl">Баланс</div>
-    <div class="val" id="balance-val">0</div>
+<div id="canvas-container"></div>
+<div id="fx-layer"></div>
+
+<div id="ui-top">
+  <div class="top-row">
+    <div class="stat"><span>УР.</span><b id="ui-level">1</b></div>
+    <div class="stat"><span>HP</span><b id="ui-hp">100/100</b></div>
+    <div class="stat"><span>АТК</span><b id="ui-atk">10</b></div>
+    <div class="stat"><span>ЗАЩ</span><b id="ui-def">5</b></div>
   </div>
-  <div class="stat-box">
-    <div class="lbl">Доход / сек</div>
-    <div class="val" id="dps-val">0</div>
-  </div>
-  <div class="stat-box">
-    <div class="lbl">Гемы</div>
-    <div class="val gem" id="gems-val">0</div>
-  </div>
-  <div class="stat-box">
-    <div class="lbl">Чипы</div>
-    <div class="val chip" id="chips-val">0</div>
+  <div class="hp-bar-big"><div id="ui-hp-fill"></div></div>
+  <div class="top-row currencies">
+    <div class="stat"><span>💰 Золото</span><b id="ui-gold">500</b></div>
+    <div class="stat"><span>💎 Кристаллы</span><b id="ui-crystals">10</b></div>
+    <div class="stat"><span>₽ Рубли</span><b id="ui-rubles">0 ₽</b></div>
   </div>
 </div>
 
-<div class="content">
+<div id="ui-bottom">
+  <div id="panel-container">
 
-  <!-- ВКЛАДКА 1: СИНТЕЗ -->
-  <div id="panel-main" class="panel active">
-    <div class="boss-card">
-      <div class="boss-header">
-        <span class="boss-name" id="boss-name">🤖 Кибер-Дрон</span>
-        <span id="boss-hp-text">HP: 100 / 100</span>
+    <!-- БОЙ -->
+    <div id="panel-battle" class="panel active">
+      <div class="enemy-card">
+        <div class="enemy-head">
+          <span id="enemy-name">Кибер-Слизень</span>
+          <span id="enemy-level" class="muted">Ур. 1</span>
+        </div>
+        <div class="hp-bar"><div id="enemy-hp-fill" class="hp-fill red"></div></div>
+        <div class="hp-text" id="enemy-hp-text">60 / 60</div>
       </div>
-      <div class="hp-bar"><div class="hp-fill" id="boss-hp-fill" style="width:100%"></div></div>
-      <button class="boss-btn" id="boss-attack">⚡ АТАКОВАТЬ (Урон: <span id="tap-dmg">1</span>)</button>
+      <div class="row-btns">
+        <button id="btn-attack" class="btn big cyan">⚔️ Атаковать</button>
+        <button id="btn-auto" class="btn small">Авто: ВЫКЛ</button>
+        <button id="btn-heal" class="btn small gold">🧪 Лечиться (<span id="potions-count">2</span>)</button>
+      </div>
+      <div id="buff-list" class="buff-list"></div>
+      <div id="combat-log" class="combat-log"></div>
     </div>
 
-    <div class="grid" id="grid"></div>
-
-    <div class="action-row">
-      <button class="btn cyan" id="spawn-btn">➕ Создать Ядро</button>
-      <button class="btn gold" id="boost-btn">🔥 x3 Буст</button>
+    <!-- БОСС -->
+    <div id="panel-boss" class="panel">
+      <div class="enemy-card boss">
+        <div class="enemy-head">
+          <span id="boss-name">👹 Босс</span>
+          <span id="boss-level" class="muted">Ур. 1</span>
+        </div>
+        <div class="hp-bar"><div id="boss-hp-fill" class="hp-fill purple"></div></div>
+        <div class="hp-text" id="boss-hp-text">0 / 0</div>
+        <div id="boss-status" class="muted" style="margin-top:6px; font-size:11px;"></div>
+      </div>
+      <button id="btn-boss-attack" class="btn big pink" style="width:100%;">⚔️ Атаковать босса</button>
+      <div class="muted" style="font-size:11px; margin-top:8px;">
+        Ежедневный босс обновляется раз в сутки. Награда: золото, кристаллы и опыт.
+      </div>
     </div>
 
-    <div class="card">
-      <div class="row"><span>Авто-синтез</span><b id="auto-status">Выкл</b></div>
-      <div class="row"><span>Буст x3 доход</span><b id="boost-status">Не активен</b></div>
-    </div>
-  </div>
-
-  <!-- ВКЛАДКА 2: АПГРЕЙДЫ -->
-  <div id="panel-upgrades" class="panel">
-    <div class="card">
-      <h3>🏭 Генератор Синтеза</h3>
-      <div class="row"><span>Уровень: <b id="gen-lvl">1</b></span><span>Множитель: x<b id="gen-mult">1.0</b></span></div>
-      <button class="btn cyan" id="upg-gen" style="width:100%;">Улучшить (Цена: <span id="gen-cost">500</span> ₿)</button>
+    <!-- ЭКИПИРОВКА -->
+    <div id="panel-equip" class="panel">
+      <div id="equip-stats" class="stats-line"></div>
+      <div id="equip-slots" class="equip-grid"></div>
+      <h4>🎒 Рюкзак</h4>
+      <div id="equip-inventory"></div>
     </div>
 
-    <div class="card">
-      <h3>⚔️ Боевой Модуль</h3>
-      <div class="row"><span>Урон по боссу: <b id="tap-dmg-lbl">1</b></span></div>
-      <button class="btn pink" id="upg-dmg" style="width:100%;">Улучшить (Цена: <span id="dmg-cost">1000</span> ₿)</button>
-    </div>
-
-    <div class="card">
-      <h3>♻️ Престиж (Перерождение)</h3>
-      <p style="font-size:12px; color:#8b95b5;">Сбросьте все ядра и получите <b>+25%</b> к доходу навсегда за каждый Нейро-Чип.</p>
-      <button class="btn gold" id="prestige-btn" style="width:100%;">Переродиться (+1 🧠)</button>
-    </div>
-  </div>
-
-  <!-- ВКЛАДКА 3: СИНДИКАТ -->
-  <div id="panel-syndicate" class="panel">
-    <div class="card">
-      <h3>🎁 Ежедневный Бонус</h3>
-      <p style="font-size:12px; color:#8b95b5;">Заходите каждый день: +5 💎 и +1000 ₿</p>
-      <button class="btn gold" id="daily-btn" style="width:100%;">Забрать бонус</button>
-    </div>
-
-    <div class="card">
-      <h3>🎟️ Промокоды (Stars / Спонсоры)</h3>
+    <!-- МАГАЗИН -->
+    <div id="panel-shop" class="panel">
+      <button id="daily-btn" class="btn gold">🎁 Ежедневный бонус</button>
+      <h4>💰 Магазин за золото</h4>
+      <div id="shop-gold-list"></div>
+      <h4>💎 Магазин за кристаллы</h4>
+      <div id="shop-crystal-list"></div>
+      <h4>⭐ Реальные деньги (Telegram Stars)</h4>
+      <div class="muted" style="font-size:11px; margin-bottom:6px;">
+        В демо кнопки перенаправляют к боту. Для теста используйте промокоды.
+      </div>
+      <div class="pack-row">
+        <button class="btn small cyan" data-action="buy-stars" data-pack="pack1">100 💎 — 100 ⭐</button>
+        <button class="btn small cyan" data-action="buy-stars" data-pack="pack2">500 💎 — 400 ⭐</button>
+        <button class="btn small cyan" data-action="buy-stars" data-pack="pack3">1500 💎 — 1000 ⭐</button>
+      </div>
       <div class="promo-row">
-        <input id="promo-input" type="text" placeholder="Введите код...">
-        <button class="btn cyan" id="promo-btn" style="flex:0 0 70px;">ОК</button>
-      </div>
-      <div style="font-size:11px; color:#8b95b5; margin-top:6px;">
-        Попробуйте: <b>NEON2026</b> или <b>START</b>
+        <input id="promo-input" type="text" placeholder="Промокод (NEON3D, STAR100...)">
+        <button class="btn small gold" data-action="promo">ОК</button>
       </div>
     </div>
 
-    <div class="card">
-      <h3>🤝 Пригласить друзей</h3>
-      <p style="font-size:12px; color:#8b95b5;">За каждого друга: +10 💎 и +5000 ₿</p>
-      <button class="btn pink" id="ref-btn" style="width:100%;">Поделиться с другом</button>
+    <!-- РЫНОК -->
+    <div id="panel-market" class="panel">
+      <div class="card">
+        <h4>💱 Обменник</h4>
+        <div class="muted" style="font-size:11px; line-height: 1.4;">
+          Курс: <b>1 unit = 0.0000000000000000001 ₽ (10⁻¹⁹ ₽)</b><br>
+          Чтобы получить 1 ₽, нужно 10 000 000 000 000 000 000 units.<br>
+          1 💎 = 10¹⁷ units = 0.01 ₽
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="btn small cyan" data-action="exchange-gold">1000 💰 → 1 💎</button>
+          <button class="btn small pink" data-action="exchange-crystal">1 💎 → 10¹⁷ units</button>
+        </div>
+      </div>
+      <div class="card">
+        <h4>🏦 Счёт для вывода</h4>
+        <div style="font-size:12px;">Units: <b id="market-units">0</b></div>
+        <div style="font-size:12px;">В рублях: <b id="market-rubles">0 ₽</b></div>
+        <button class="btn small gold" style="margin-top:8px; width:100%;" data-action="withdraw">💸 Заявка на вывод</button>
+        <div class="muted" style="font-size:10px; margin-top:6px;">
+          ⚠️ В демо вывод — симуляция. Реальные выплаты требуют платёжного провайдера, KYC и юридического оформления.
+        </div>
+      </div>
     </div>
+
   </div>
-
-</div>
-
-<div class="tabs">
-  <button class="active" data-panel="main">🧬 Синтез</button>
-  <button data-panel="upgrades">⚡ Апгрейды</button>
-  <button data-panel="syndicate">🏛️ Синдикат</button>
+  <nav id="tabs">
+    <button data-tab="battle" class="active">⚔️ Бой</button>
+    <button data-tab="boss">👹 Босс</button>
+    <button data-tab="equip">🛡️ Экип</button>
+    <button data-tab="shop">🛒 Магазин</button>
+    <button data-tab="market">💱 Рынок</button>
+  </nav>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -225,42 +275,84 @@ tg.expand();
 
 const user = tg.initDataUnsafe?.user;
 const userId = user?.id || 'guest';
-const botUsername = 'guild_chronicles_2026_bot';
-const SAVE_KEY = 'neon_merge_v9';
+const BOT_USERNAME = 'guild_chronicles_2026_bot';
+const SAVE_KEY = 'neon_legends_3d_v10';
+const CRYSTAL_TO_UNITS = 1e17; // 1 crystal = 1e17 units = 0.01 rub
 
-const TIERS = [
-  { name: 'Пусто', icon: '', inc: 0 },
-  { name: 'Искра', icon: '⚡', inc: 1 },
-  { name: 'Батарея', icon: '🔋', inc: 5 },
-  { name: 'Чип', icon: '💾', inc: 25 },
-  { name: 'Кристалл', icon: '💠', inc: 120 },
-  { name: 'Орб', icon: '🔮', inc: 600 },
-  { name: 'Ракета', icon: '🚀', inc: 3000 },
-  { name: 'НЛО', icon: '🛸', inc: 15000 },
-  { name: 'ДНК', icon: '🧬', inc: 80000 },
-  { name: 'Галактика', icon: '🌌', inc: 400000 },
-  { name: 'Ядро Власти', icon: '👑', inc: 2000000 }
-];
-
-let state = {
-  balance: 100,
-  gems: 5,
-  chips: 0,
-  grid: Array(16).fill(0),
-  genLevel: 1,
-  tapLevel: 1,
-  bossHp: 100,
-  bossMaxHp: 100,
-  bossLevel: 1,
-  boostUntil: 0,
-  autoMerge: false,
-  lastSave: Date.now(),
-  lastDaily: 0,
-  usedPromos: []
+// ================= ITEMS =================
+const ITEMS = {
+  w_rust: { name:'Ржавый клинок', slot:'weapon', icon:'🗡️', atk:5, costGold:0, desc:'Стартовый клинок' },
+  w_neon: { name:'Неон-клинок', slot:'weapon', icon:'⚔️', atk:20, costGold:1500, desc:'+20 к атаке' },
+  w_plasma: { name:'Плазма-топор', slot:'weapon', icon:'🪓', atk:60, costGold:8000, desc:'+60 к атаке' },
+  w_quantum: { name:'Квантовое копьё', slot:'weapon', icon:'🔱', atk:150, costGold:40000, desc:'+150 к атаке' },
+  w_crystal: { name:'Кристальный клинок', slot:'weapon', icon:'💠', atk:400, costCrystals:50, desc:'+400 к атаке (премиум)' },
+  a_leather: { name:'Кожаный доспех', slot:'armor', icon:'🛡️', def:3, hp:20, costGold:0, desc:'+3 защиты, +20 HP' },
+  a_cyber: { name:'Кибер-броня', slot:'armor', icon:'🤖', def:15, hp:80, costGold:5000, desc:'+15 защиты, +80 HP' },
+  a_titan: { name:'Титановый панцирь', slot:'armor', icon:'🦾', def:50, hp:250, costGold:30000, desc:'+50 защиты, +250 HP' },
+  a_crystal: { name:'Кристальная броня', slot:'armor', icon:'✨', def:120, hp:600, costCrystals:60, desc:'+120 защиты, +600 HP (премиум)' },
+  h_cap: { name:'Тактическая кепка', slot:'helmet', icon:'🧢', hp:20, costGold:0, desc:'+20 HP' },
+  h_visor: { name:'Неон-визор', slot:'helmet', icon:'🥽', hp:80, costGold:4000, desc:'+80 HP' },
+  h_halo: { name:'Ореол', slot:'helmet', icon:'😇', hp:250, costGold:25000, desc:'+250 HP' },
+  r_copper: { name:'Медное кольцо', slot:'ring', icon:'💍', atk:5, def:2, costGold:0, desc:'+5 атаки, +2 защиты' },
+  r_gold: { name:'Золотое кольцо', slot:'ring', icon:'💛', atk:15, def:8, costGold:6000, desc:'+15 атаки, +8 защиты' },
+  r_diamond: { name:'Алмазное кольцо', slot:'ring', icon:'💎', atk:40, def:20, costGold:35000, desc:'+40 атаки, +20 защиты' },
 };
 
-let selectedCell = null;
+const CONSUMABLES = [
+  { id:'c_potion', name:'🧪 Зелье лечения', desc:'Восстанавливает 50% HP', costGold:200 },
+  { id:'c_buff_dmg', name:'🔥 Эликсир ярости', desc:'x2 урон на 5 мин', costGold:1000 },
+  { id:'c_buff_gold', name:'💰 Эликсир жадности', desc:'x2 золота на 5 мин', costGold:1000 },
+  { id:'c_buff_speed', name:'⚡ Эликсир скорости', desc:'Авто-атака x2 (5 мин)', costGold:1000 },
+  { id:'c_potion_pack', name:'🧪 Набор зелий (x5)', desc:'+5 зелий', costCrystals:5 },
+  { id:'c_buff_all', name:'🌈 Мега-эликсир', desc:'Все баффы на 10 мин', costCrystals:10 },
+];
 
+const SHOP_ITEMS = [
+  ...Object.entries(ITEMS).filter(([_, it]) => it.costGold > 0)
+    .map(([id, it]) => ({ id, ...it, currency: 'gold', price: it.costGold })),
+  ...Object.entries(ITEMS).filter(([_, it]) => it.costCrystals > 0)
+    .map(([id, it]) => ({ id, ...it, currency: 'crystal', price: it.costCrystals })),
+  ...CONSUMABLES.map(c => ({
+    ...c,
+    currency: c.costCrystals ? 'crystal' : 'gold',
+    price: c.costCrystals || c.costGold,
+    isConsumable: true,
+  })),
+];
+
+const PROMOS = {
+  NEON3D: { crystals: 100, gold: 10000, potions: 3 },
+  STAR100: { crystals: 100 },
+  VIP2026: { crystals: 500, gold: 50000, items: ['w_crystal','a_crystal'] },
+  RUBLE: { units: 1e19 },
+  GOLDMINE: { gold: 1000000 },
+};
+
+const ENEMY_NAMES = ['Кибер-Слизень','Неон-Скарабей','Дрон-Паук','Голограмма-Тень','Мех-Волк','Плазма-Робот'];
+
+// ================= STATE =================
+function defaultState() {
+  return {
+    level: 1, xp: 0, xpNext: 100,
+    hp: 100,
+    gold: 500, crystals: 10, units: 0,
+    potions: 2,
+    equip: { weapon: 'w_rust', armor: 'a_leather', helmet: 'h_cap', ring: 'r_copper' },
+    inventory: ['w_rust', 'a_leather', 'h_cap', 'r_copper'],
+    buffs: { dmgUntil: 0, goldUntil: 0, speedUntil: 0 },
+    enemy: { name:'Кибер-Слизень', level:1, hp:60, maxHp:60, atk:8, def:2, rewardGold:60, rewardXp:20 },
+    enemyLevel: 1,
+    boss: { level:1, hp:0, maxHp:0, date:'', defeated:false },
+    autoAttack: false,
+    lastDaily: 0,
+    usedPromos: [],
+    combatLog: [],
+    lastSave: Date.now(),
+  };
+}
+let state = defaultState();
+
+// ================= HELPERS =================
 function fmt(n) {
   n = Math.floor(n);
   if (n >= 1e12) return (n / 1e12).toFixed(2) + 'T';
@@ -269,302 +361,869 @@ function fmt(n) {
   if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K';
   return n.toLocaleString('ru-RU');
 }
-
-function getPrestigeMult() { return 1 + state.chips * 0.25; }
-function getBoostMult() { return Date.now() < state.boostUntil ? 3 : 1; }
-function getGenMult() { return 1 + (state.genLevel - 1) * 0.5; }
-
-function getDps() {
-  let sum = 0;
-  for (const t of state.grid) sum += TIERS[t].inc;
-  return sum * getPrestigeMult() * getGenMult() * getBoostMult();
+function fmtUnits(u) {
+  if (u >= 1e12) return u.toExponential(3);
+  return fmt(u);
+}
+function formatRub(units) {
+  const rub = units * 1e-19;
+  if (rub === 0) return '0.0000000000000000000 ₽';
+  if (rub < 1e-6) return rub.toFixed(19) + ' ₽';
+  return rub.toFixed(4) + ' ₽';
+}
+function fmtTime(ms) {
+  const s = Math.ceil(ms / 1000);
+  const m = Math.floor(s / 60);
+  return m + ':' + String(s % 60).padStart(2, '0');
 }
 
-function getTapDamage() {
-  return Math.floor((state.tapLevel * 10 + getDps() * 0.1) * (1 + state.chips * 0.2));
+function getItemStats() {
+  let atk = 0, def = 0, hp = 0;
+  for (const slot of Object.keys(state.equip)) {
+    const id = state.equip[slot];
+    if (id && ITEMS[id]) {
+      atk += ITEMS[id].atk || 0;
+      def += ITEMS[id].def || 0;
+      hp += ITEMS[id].hp || 0;
+    }
+  }
+  return { atk, def, hp };
+}
+function getTotalAtk() {
+  const eq = getItemStats();
+  let base = 10 + state.level * 2 + eq.atk;
+  if (Date.now() < state.buffs.dmgUntil) base *= 2;
+  return Math.floor(base);
+}
+function getTotalDef() {
+  const eq = getItemStats();
+  return Math.floor(5 + state.level * 1 + eq.def);
+}
+function getMaxHp() {
+  const eq = getItemStats();
+  return Math.floor(100 + state.level * 15 + eq.hp);
 }
 
+// ================= TOAST / LOG =================
+let toastTimer;
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.add('show');
-  clearTimeout(window._toastT);
-  window._toastT = setTimeout(() => el.classList.remove('show'), 2000);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+function addLog(text) {
+  const time = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+  state.combatLog.unshift(`[${time}] ${text}`);
+  if (state.combatLog.length > 30) state.combatLog.pop();
+  renderCombatLog();
+}
+function renderCombatLog() {
+  const el = document.getElementById('combat-log');
+  if (!el) return;
+  el.innerHTML = state.combatLog.slice(0, 8).map(l => `<div class="log-line">${l}</div>`).join('');
 }
 
-function renderGrid() {
-  const el = document.getElementById('grid');
-  let html = '';
-  for (let i = 0; i < 16; i++) {
-    const t = state.grid[i];
-    const cls = [
-      'cell',
-      t > 0 ? 'filled' : '',
-      selectedCell === i ? 'selected' : ''
-    ].join(' ');
-    const info = TIERS[t];
-    html += `<div class="${cls}" data-idx="${i}">
-      <div>${info.icon || '·'}</div>
-      <div class="tier-lbl">${t > 0 ? info.name : ''}</div>
-      <div class="inc-lbl">${t > 0 ? '+' + fmt(info.inc) : ''}</div>
-    </div>`;
-  }
-  el.innerHTML = html;
-  el.querySelectorAll('.cell').forEach(c => {
-    c.onclick = () => onCellClick(parseInt(c.dataset.idx, 10));
-  });
+// ================= THREE.JS =================
+let scene, camera, renderer, playerGroup, enemyGroup;
+let clock = new THREE.Clock();
+let attackAnim = 0;
+let enemyFlash = 0;
+let enemyBaseScale = 1;
+let combatTarget = 'enemy';
+
+function initThree() {
+  const container = document.getElementById('canvas-container');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x070812);
+  scene.fog = new THREE.Fog(0x070812, 12, 32);
+
+  camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+  camera.position.set(0, 2.4, 6.5);
+  camera.lookAt(0, 1.3, 0);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const ambient = new THREE.AmbientLight(0x8899ff, 0.6);
+  scene.add(ambient);
+  const dir = new THREE.DirectionalLight(0xffffff, 1);
+  dir.position.set(5, 10, 7);
+  scene.add(dir);
+  const point = new THREE.PointLight(0xff00aa, 1, 16);
+  point.position.set(-3, 3, -2);
+  scene.add(point);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(40, 40),
+    new THREE.MeshStandardMaterial({ color: 0x0b0d1a, roughness: 0.9, metalness: 0.1 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+  const grid = new THREE.GridHelper(40, 40, 0x1f2a44, 0x131a2c);
+  grid.position.y = 0.01;
+  scene.add(grid);
+
+  playerGroup = buildPlayer();
+  playerGroup.position.set(-1.3, 0, 0);
+  scene.add(playerGroup);
+  setWeaponVisual('w_rust');
+
+  enemyGroup = buildEnemy();
+  enemyGroup.position.set(1.5, 0.15, 0);
+  scene.add(enemyGroup);
+
+  window.addEventListener('resize', onResize);
+  animate();
+}
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
-function onCellClick(idx) {
-  if (selectedCell === null) {
-    if (state.grid[idx] > 0) {
-      selectedCell = idx;
-      renderGrid();
-    }
-    return;
+function buildPlayer() {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x00d4ff, emissive: 0x003344, emissiveIntensity: 0.6, roughness: 0.4, metalness: 0.6 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffe0bd, roughness: 0.6 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a2038, roughness: 0.5, metalness: 0.4 });
+
+  const legGeo = new THREE.BoxGeometry(0.35, 0.8, 0.35);
+  const legL = new THREE.Mesh(legGeo, darkMat); legL.position.set(-0.22, 0.4, 0);
+  const legR = new THREE.Mesh(legGeo, darkMat); legR.position.set(0.22, 0.4, 0);
+  g.add(legL, legR);
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.4), bodyMat);
+  torso.position.y = 1.25;
+  g.add(torso);
+  g.userData.torso = torso;
+
+  const armGeo = new THREE.BoxGeometry(0.25, 0.75, 0.25);
+  const armPivotL = new THREE.Group();
+  armPivotL.position.set(-0.55, 1.65, 0);
+  const armL = new THREE.Mesh(armGeo, bodyMat); armL.position.y = -0.35;
+  armPivotL.add(armL); g.add(armPivotL);
+
+  const armPivotR = new THREE.Group();
+  armPivotR.position.set(0.55, 1.65, 0);
+  const armR = new THREE.Mesh(armGeo, bodyMat); armR.position.y = -0.35;
+  armPivotR.add(armR); g.add(armPivotR);
+  g.userData.armPivotR = armPivotR;
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), headMat);
+  head.position.y = 2.0;
+  g.add(head);
+
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.1), new THREE.MeshStandardMaterial({ color: 0x00ffff, emissive: 0x00ffff, emissiveIntensity: 1 }));
+  visor.position.set(0, 2.02, 0.3);
+  g.add(visor);
+
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.04, 8, 24), new THREE.MeshStandardMaterial({ color: 0xffff00, emissive: 0xffff00, emissiveIntensity: 1 }));
+  halo.position.y = 2.45; halo.rotation.x = Math.PI / 2; halo.visible = false;
+  g.add(halo); g.userData.halo = halo;
+
+  const weaponAnchor = new THREE.Group();
+  weaponAnchor.position.set(0, -0.7, 0.1);
+  armPivotR.add(weaponAnchor);
+  g.userData.weaponAnchor = weaponAnchor;
+
+  return g;
+}
+
+function buildEnemy() {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xff2a6d, emissive: 0x440011, emissiveIntensity: 0.8, roughness: 0.3, metalness: 0.5 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x2a0a1a, roughness: 0.5 });
+
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8, 0), bodyMat);
+  body.position.y = 1.3;
+  g.add(body);
+
+  const eyeGeo = new THREE.SphereGeometry(0.12, 8, 8);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffff00, emissive: 0xffff00, emissiveIntensity: 1.2 });
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.28, 1.5, 0.65);
+  const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.28, 1.5, 0.65);
+  g.add(eyeL, eyeR);
+
+  for (let i = 0; i < 6; i++) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 4), darkMat);
+    const angle = (i / 6) * Math.PI * 2;
+    spike.position.set(Math.cos(angle) * 0.7, 1.3 + Math.sin(angle) * 0.7, 0);
+    spike.rotation.z = -angle;
+    g.add(spike);
   }
-  if (selectedCell === idx) {
-    selectedCell = null;
-    renderGrid();
-    return;
-  }
-  const a = state.grid[selectedCell];
-  const b = state.grid[idx];
-  if (a === b && a > 0 && a < TIERS.length - 1) {
-    state.grid[idx] = a + 1;
-    state.grid[selectedCell] = 0;
-    selectedCell = null;
-    renderGrid();
-    save();
-    return;
-  }
-  // Переместить или выбрать другое
-  if (b === 0) {
-    state.grid[idx] = a;
-    state.grid[selectedCell] = 0;
-    selectedCell = null;
-    renderGrid();
-    save();
+  const armGeo = new THREE.ConeGeometry(0.15, 0.9, 5);
+  const armL = new THREE.Mesh(armGeo, bodyMat); armL.position.set(-0.95, 1.2, 0); armL.rotation.z = Math.PI / 3;
+  const armR = new THREE.Mesh(armGeo, bodyMat); armR.position.set(0.95, 1.2, 0); armR.rotation.z = -Math.PI / 3;
+  g.add(armL, armR);
+
+  g.userData.body = body;
+  return g;
+}
+
+function setWeaponVisual(id) {
+  if (!playerGroup) return;
+  const anchor = playerGroup.userData.weaponAnchor;
+  if (!anchor) return;
+  while (anchor.children.length) anchor.remove(anchor.children[0]);
+
+  const glow = (color) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8, roughness: 0.3, metalness: 0.7 });
+
+  if (id === 'w_neon') {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.4, 0.08), glow(0x00ffff));
+    blade.position.y = 0.7; anchor.add(blade);
+  } else if (id === 'w_plasma') {
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0x553311 }));
+    handle.position.y = 0.3;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.6, 4), glow(0xff7b00));
+    head.position.y = 0.9;
+    anchor.add(handle, head);
+  } else if (id === 'w_quantum') {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x8899aa, metalness: 0.9, roughness: 0.2 }));
+    shaft.position.y = 0.9;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 6), glow(0xaa00ff));
+    tip.position.y = 1.95;
+    anchor.add(shaft, tip);
+  } else if (id === 'w_crystal') {
+    const blade = new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), glow(0xffffff));
+    blade.scale.set(0.5, 2.2, 0.3);
+    blade.position.y = 0.9;
+    anchor.add(blade);
   } else {
-    selectedCell = idx;
-    renderGrid();
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.9, 0.06), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.6, roughness: 0.5 }));
+    blade.position.y = 0.5;
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 6), new THREE.MeshStandardMaterial({ color: 0x5a3a1a }));
+    handle.position.y = -0.1;
+    anchor.add(blade, handle);
   }
 }
 
-function spawnTier1() {
-  const cost = 50 * state.genLevel;
-  if (state.balance < cost) { toast('Недостаточно ₿ для синтеза'); return; }
-  const empty = state.grid.map((v, i) => v === 0 ? i : -1).filter(i => i >= 0);
-  if (empty.length === 0) { toast('Сетка заполнена! Сливайте ядра'); return; }
-  state.balance -= cost;
-  const idx = empty[Math.floor(Math.random() * empty.length)];
-  state.grid[idx] = 1;
-  renderGrid();
-  updateUI();
-  save();
-}
-
-function attackBoss() {
-  const dmg = getTapDamage();
-  state.bossHp -= dmg;
-  if (state.bossHp <= 0) {
-    const reward = Math.floor(state.bossMaxHp * 0.5 + 100) * getPrestigeMult();
-    const gemReward = 1 + Math.floor(state.bossLevel / 5);
-    state.balance += reward;
-    state.gems += gemReward;
-    state.bossLevel += 1;
-    state.bossMaxHp = Math.floor(state.bossMaxHp * 1.4 + 100);
-    state.bossHp = state.bossMaxHp;
-    toast(`💥 Босс побеждён! +${fmt(reward)} ₿, +${gemReward} 💎`);
+function updatePlayerVisuals() {
+  if (!playerGroup) return;
+  setWeaponVisual(state.equip.weapon);
+  const torso = playerGroup.userData.torso;
+  if (torso) {
+    if (state.equip.armor === 'a_cyber') torso.material.color.setHex(0x7a5cff);
+    else if (state.equip.armor === 'a_titan') torso.material.color.setHex(0xffaa00);
+    else if (state.equip.armor === 'a_crystal') torso.material.color.setHex(0xffffff);
+    else torso.material.color.setHex(0x00d4ff);
   }
-  updateUI();
-  save();
+  if (playerGroup.userData.halo) {
+    playerGroup.userData.halo.visible = (state.equip.helmet === 'h_halo');
+  }
 }
 
-function updateUI() {
-  const dps = getDps();
-  document.getElementById('balance-val').textContent = fmt(state.balance) + ' ₿';
-  document.getElementById('dps-val').textContent = fmt(dps) + ' /с';
-  document.getElementById('gems-val').textContent = fmt(state.gems);
-  document.getElementById('chips-val').textContent = fmt(state.chips);
-
-  const pct = Math.max(0, (state.bossHp / state.bossMaxHp) * 100);
-  document.getElementById('boss-hp-fill').style.width = pct + '%';
-  document.getElementById('boss-hp-text').textContent = `HP: ${fmt(Math.max(0, state.bossHp))} / ${fmt(state.bossMaxHp)}`;
-  document.getElementById('tap-dmg').textContent = fmt(getTapDamage());
-
-  document.getElementById('gen-lvl').textContent = state.genLevel;
-  document.getElementById('gen-mult').textContent = getGenMult().toFixed(1);
-  const genCost = Math.floor(500 * Math.pow(1.8, state.genLevel - 1));
-  document.getElementById('gen-cost').textContent = fmt(genCost);
-  document.getElementById('upg-gen').disabled = state.balance < genCost;
-
-  document.getElementById('tap-dmg-lbl').textContent = fmt(getTapDamage());
-  const dmgCost = Math.floor(1000 * Math.pow(1.9, state.tapLevel - 1));
-  document.getElementById('dmg-cost').textContent = fmt(dmgCost);
-  document.getElementById('upg-dmg').disabled = state.balance < dmgCost;
-
-  document.getElementById('boost-status').textContent =
-    Date.now() < state.boostUntil ? 'Активен 🔥' : 'Не активен';
-  document.getElementById('auto-status').textContent = state.autoMerge ? 'Вкл' : 'Выкл';
-  document.getElementById('boost-btn').disabled = Date.now() < state.boostUntil;
-
-  const dailyReady = Date.now() - state.lastDaily >= 24 * 60 * 60 * 1000;
-  document.getElementById('daily-btn').disabled = !dailyReady;
+function updateEnemyVisualForTarget() {
+  if (!enemyGroup) return;
+  const isBoss = combatTarget === 'boss';
+  enemyBaseScale = isBoss ? 1.5 : 1;
+  enemyGroup.scale.setScalar(enemyBaseScale);
+  const body = enemyGroup.userData.body;
+  if (body) {
+    body.material.color.setHex(isBoss ? 0xffaa00 : 0xff2a6d);
+    body.material.emissive.setHex(isBoss ? 0x553300 : 0x440011);
+  }
 }
 
+function worldToScreen(v) {
+  const vec = v.clone().project(camera);
+  return {
+    x: (vec.x * 0.5 + 0.5) * renderer.domElement.clientWidth,
+    y: (-vec.y * 0.5 + 0.5) * renderer.domElement.clientHeight
+  };
+}
+function showDamageNumber(amount, crit) {
+  if (!enemyGroup) return;
+  const pos = worldToScreen(new THREE.Vector3(enemyGroup.position.x, enemyGroup.position.y + 2.2, enemyGroup.position.z));
+  const el = document.createElement('div');
+  el.className = 'dmg-num' + (crit ? ' crit' : '');
+  el.textContent = '-' + amount;
+  el.style.left = (pos.x + (Math.random() * 50 - 25)) + 'px';
+  el.style.top = (pos.y - 10) + 'px';
+  document.getElementById('fx-layer').appendChild(el);
+  setTimeout(() => el.remove(), 850);
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const t = clock.elapsedTime;
+
+  if (playerGroup) {
+    playerGroup.position.y = Math.sin(t * 2.2) * 0.04;
+    playerGroup.rotation.y = Math.sin(t * 0.6) * 0.12;
+  }
+  if (enemyGroup) {
+    enemyGroup.position.y = 0.15 + Math.sin(t * 1.8 + 1) * 0.1;
+    enemyGroup.rotation.y = Math.sin(t * 0.9) * 0.25;
+  }
+
+  if (attackAnim > 0) {
+    attackAnim = Math.max(0, attackAnim - dt);
+    const p = 1 - attackAnim / 0.35;
+    const swing = Math.sin(p * Math.PI);
+    if (playerGroup && playerGroup.userData.armPivotR) {
+      playerGroup.userData.armPivotR.rotation.x = -swing * 2.4;
+    }
+    if (playerGroup) playerGroup.position.z = -Math.sin(p * Math.PI) * 0.6;
+  } else if (playerGroup) {
+    playerGroup.position.z = 0;
+    if (playerGroup.userData.armPivotR) playerGroup.userData.armPivotR.rotation.x = 0;
+  }
+
+  if (enemyFlash > 0 && enemyGroup) {
+    enemyFlash = Math.max(0, enemyFlash - dt);
+    const intensity = enemyFlash / 0.25;
+    if (enemyGroup.userData.body) enemyGroup.userData.body.material.emissiveIntensity = 0.8 + intensity * 1.8;
+    enemyGroup.scale.setScalar(enemyBaseScale + intensity * 0.08);
+  } else if (enemyGroup) {
+    enemyGroup.scale.setScalar(enemyBaseScale);
+    if (enemyGroup.userData.body) enemyGroup.userData.body.material.emissiveIntensity = 0.8;
+  }
+
+  renderer.render(scene, camera);
+}
+
+// ================= SAVE / LOAD =================
 function save() {
   state.lastSave = Date.now();
   const raw = JSON.stringify(state);
   localStorage.setItem(SAVE_KEY, raw);
   if (tg.initData && tg.CloudStorage) {
-    tg.CloudStorage.setItem(SAVE_KEY, raw, () => {});
+    try {
+      tg.CloudStorage.setItem(SAVE_KEY, raw, (err) => { if (err) console.error(err); });
+    } catch (e) {}
   }
+}
+let saveTimer = null;
+function saveThrottled() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => { saveTimer = null; save(); }, 4000);
+}
+
+function applyLoaded(raw) {
+  try {
+    const data = JSON.parse(raw);
+    const def = defaultState();
+    state = Object.assign({}, def, data);
+    state.equip = Object.assign(def.equip, data.equip || {});
+    state.buffs = Object.assign(def.buffs, data.buffs || {});
+    state.enemy = Object.assign(def.enemy, data.enemy || {});
+    state.boss = Object.assign(def.boss, data.boss || {});
+    if (!Array.isArray(state.inventory) || state.inventory.length === 0) state.inventory = def.inventory.slice();
+    if (!Array.isArray(state.usedPromos)) state.usedPromos = [];
+    if (!Array.isArray(state.combatLog)) state.combatLog = [];
+    const maxHp = getMaxHp();
+    if (state.hp > maxHp) state.hp = maxHp;
+    if (state.hp <= 0) state.hp = maxHp;
+  } catch (e) { console.error(e); }
 }
 
 function load() {
-  const apply = (raw) => {
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw);
-      state = Object.assign(state, parsed);
-      // Оффлайн доход (до 4 часов)
-      const elapsed = Math.min(4 * 3600, Math.max(0, (Date.now() - (state.lastSave || Date.now())) / 1000));
-      if (elapsed > 10 && getDps() > 0) {
-        const offline = Math.floor(getDps() * elapsed * 0.5);
-        state.balance += offline;
-        toast(`Оффлайн-доход: +${fmt(offline)} ₿`);
-      }
-    } catch (e) {}
+  const finish = (raw) => {
+    if (raw) applyLoaded(raw);
+    checkDailyBoss();
+    updatePlayerVisuals();
+    updateEnemyVisualForTarget();
+    renderEquipment();
+    renderShop();
+    updateUI();
+    addLog('Добро пожаловать в NEON LEGENDS 3D! Промокоды: NEON3D, STAR100, RUBLE.');
   };
 
   if (tg.initData && tg.CloudStorage) {
-    tg.CloudStorage.getItem(SAVE_KEY, (err, value) => {
-      if (!err && value) apply(value);
-      else apply(localStorage.getItem(SAVE_KEY));
-      renderGrid(); updateUI();
-    });
+    try {
+      tg.CloudStorage.getItem(SAVE_KEY, (err, value) => {
+        if (!err && value) finish(value);
+        else finish(localStorage.getItem(SAVE_KEY));
+      });
+    } catch (e) {
+      finish(localStorage.getItem(SAVE_KEY));
+    }
   } else {
-    apply(localStorage.getItem(SAVE_KEY));
-    renderGrid(); updateUI();
+    finish(localStorage.getItem(SAVE_KEY));
   }
 }
 
-// Кнопки
-document.getElementById('spawn-btn').onclick = spawnTier1;
-document.getElementById('boss-attack').onclick = attackBoss;
+// ================= COMBAT =================
+let lastAutoAttack = 0;
+let lastEnemyAttack = Date.now();
 
-document.getElementById('upg-gen').onclick = () => {
-  const cost = Math.floor(500 * Math.pow(1.8, state.genLevel - 1));
-  if (state.balance >= cost) {
-    state.balance -= cost;
-    state.genLevel += 1;
-    updateUI(); save(); toast('Генератор улучшен!');
+function spawnEnemy() {
+  const lvl = state.enemyLevel;
+  const maxHp = Math.floor(50 + lvl * 35 + Math.pow(lvl, 1.5) * 12);
+  state.enemy = {
+    name: ENEMY_NAMES[Math.floor(Math.random() * ENEMY_NAMES.length)],
+    level: lvl,
+    hp: maxHp,
+    maxHp,
+    atk: Math.floor(6 + lvl * 2.2),
+    def: Math.floor(1 + lvl * 1.2),
+    rewardGold: Math.floor(40 + lvl * 25),
+    rewardXp: Math.floor(15 + lvl * 12),
+  };
+  lastEnemyAttack = Date.now();
+}
+
+function addXp(amount) {
+  state.xp += amount;
+  while (state.xp >= state.xpNext) {
+    state.xp -= state.xpNext;
+    state.level += 1;
+    state.xpNext = Math.floor(state.xpNext * 1.6);
+    state.hp = getMaxHp();
+    state.crystals += 1;
+    addLog(`🎉 Уровень ${state.level}! +1 кристалл, HP восстановлено.`);
+    toast(`Уровень ${state.level}!`);
   }
-};
+}
 
-document.getElementById('upg-dmg').onclick = () => {
-  const cost = Math.floor(1000 * Math.pow(1.9, state.tapLevel - 1));
-  if (state.balance >= cost) {
-    state.balance -= cost;
-    state.tapLevel += 1;
-    updateUI(); save(); toast('Урон увеличен!');
+function defeatEnemy() {
+  const e = state.enemy;
+  const gold = Math.floor(e.rewardGold * (Date.now() < state.buffs.goldUntil ? 2 : 1));
+  state.gold += gold;
+  addXp(e.rewardXp);
+  addLog(`💀 ${e.name} побеждён! +${fmt(gold)} золота, +${e.rewardXp} XP.`);
+  state.enemyLevel += 1;
+  spawnEnemy();
+  updateUI();
+  save();
+}
+
+function playerAttack() {
+  if (state.hp <= 0) return;
+  const isBoss = combatTarget === 'boss';
+  const target = isBoss ? state.boss : state.enemy;
+  if (!target) return;
+  if (isBoss && (state.boss.defeated || state.boss.hp <= 0)) return;
+  if (!isBoss && state.enemy.hp <= 0) return;
+
+  const def = isBoss ? (state.boss.level * 2 + 5) : state.enemy.def;
+  let dmg = Math.max(1, getTotalAtk() - def);
+  const crit = Math.random() < 0.1;
+  if (crit) dmg = Math.floor(dmg * 1.5);
+  target.hp -= dmg;
+
+  showDamageNumber(dmg, crit);
+  attackAnim = 0.35;
+  enemyFlash = 0.25;
+
+  addLog(`Вы нанесли ${dmg}${crit ? ' КРИТ!' : ''} урона ${isBoss ? 'боссу' : 'врагу'}.`);
+
+  if (target.hp <= 0) {
+    if (isBoss) defeatBoss();
+    else defeatEnemy();
   }
-};
+  updateUI();
+}
 
-document.getElementById('boost-btn').onclick = () => {
-  if (Date.now() < state.boostUntil) return;
-  if (state.gems >= 2) {
-    state.gems -= 2;
-    state.boostUntil = Date.now() + 60 * 1000;
-    updateUI(); save(); toast('Буст x3 на 60 секунд!');
+function enemyAttack() {
+  if (state.hp <= 0) return;
+  const isBoss = combatTarget === 'boss';
+  const target = isBoss ? state.boss : state.enemy;
+  if (!target) return;
+  if (isBoss && (state.boss.defeated || state.boss.hp <= 0)) return;
+  if (!isBoss && state.enemy.hp <= 0) return;
+
+  const atk = isBoss ? (12 + state.boss.level * 6) : state.enemy.atk;
+  const def = getTotalDef();
+  const dmg = Math.max(1, Math.floor(atk - def * 0.5));
+  state.hp -= dmg;
+  addLog(`${isBoss ? '👹 Босс' : '👾 Враг'} наносит вам ${dmg} урона.`);
+  if (state.hp <= 0) handlePlayerDeath();
+  updateUI();
+}
+
+function handlePlayerDeath() {
+  state.hp = 0;
+  const lost = Math.floor(state.gold * 0.1);
+  state.gold = Math.max(0, state.gold - lost);
+  addLog(`💀 Вы повержены! Потеряно ${fmt(lost)} золота.`);
+  toast('Вы повержены!');
+  setTimeout(() => {
+    state.hp = getMaxHp();
+    if (combatTarget === 'enemy') {
+      state.enemy.hp = state.enemy.maxHp;
+    } else {
+      state.boss.hp = state.boss.maxHp;
+    }
+    lastEnemyAttack = Date.now();
+    addLog('Вы возродились с полным здоровьем.');
+    updateUI();
+    save();
+  }, 2000);
+  updateUI();
+}
+
+function usePotion() {
+  if (state.hp <= 0) { toast('Вы повержены'); return; }
+  if (state.potions <= 0) { toast('Нет зелий'); return; }
+  const maxHp = getMaxHp();
+  if (state.hp >= maxHp) { toast('HP уже полное'); return; }
+  state.potions -= 1;
+  state.hp = Math.min(maxHp, state.hp + maxHp * 0.5);
+  addLog('🧪 Использовано зелье: +50% HP.');
+  updateUI();
+  save();
+}
+
+// ================= BOSS =================
+function checkDailyBoss() {
+  const today = new Date().toDateString();
+  if (state.boss.date !== today) {
+    state.boss.date = today;
+    state.boss.defeated = false;
+    state.boss.maxHp = Math.floor(400 + state.boss.level * 250 + state.level * 100);
+    state.boss.hp = state.boss.maxHp;
+    addLog('👹 Появился новый ежедневный босс!');
+  }
+}
+function defeatBoss() {
+  const lvl = state.boss.level;
+  const gold = Math.floor(2000 * lvl * (Date.now() < state.buffs.goldUntil ? 2 : 1));
+  const crystals = 3 + lvl;
+  state.gold += gold;
+  state.crystals += crystals;
+  addXp(300 * lvl);
+  state.boss.defeated = true;
+  state.boss.level += 1;
+  state.boss.hp = 0;
+  addLog(`🏆 Босс повержен! +${fmt(gold)} золота, +${crystals} кристаллов.`);
+  toast('🏆 Босс повержен!');
+  updateUI();
+  save();
+}
+
+// ================= EQUIPMENT =================
+function equipItem(id) {
+  const it = ITEMS[id];
+  if (!it) return;
+  state.equip[it.slot] = id;
+  updatePlayerVisuals();
+  renderEquipment();
+  updateUI();
+  save();
+  toast(`Экипировано: ${it.name}`);
+}
+function unequipSlot(slot) {
+  state.equip[slot] = null;
+  updatePlayerVisuals();
+  renderEquipment();
+  updateUI();
+  save();
+}
+
+function renderEquipment() {
+  const slotsEl = document.getElementById('equip-slots');
+  const invEl = document.getElementById('equip-inventory');
+  const slotNames = { weapon:'Оружие', armor:'Броня', helmet:'Шлем', ring:'Кольцо' };
+  let slotsHtml = '';
+  for (const slot of Object.keys(slotNames)) {
+    const id = state.equip[slot];
+    const item = id ? ITEMS[id] : null;
+    slotsHtml += `<div class="equip-slot">
+      <div class="slot-title">${slotNames[slot]}</div>
+      <div class="slot-item">${item ? item.icon + ' ' + item.name : '— пусто —'}</div>
+      <div class="slot-desc">${item ? item.desc : ''}</div>
+      ${item ? `<button class="btn small" data-action="unequip" data-slot="${slot}">Снять</button>` : ''}
+    </div>`;
+  }
+  slotsEl.innerHTML = slotsHtml;
+
+  const equippedIds = Object.values(state.equip).filter(Boolean);
+  const invItems = [...new Set(state.inventory)].filter(id => !equippedIds.includes(id));
+  if (invItems.length === 0) {
+    invEl.innerHTML = '<div class="empty">Нет предметов в рюкзаке</div>';
   } else {
-    toast('Нужно 2 💎');
+    invEl.innerHTML = invItems.map(id => {
+      const it = ITEMS[id];
+      if (!it) return '';
+      return `<div class="inv-item">
+        <div>${it.icon} <b>${it.name}</b><div class="muted">${it.desc}</div></div>
+        <button class="btn small cyan" data-action="equip" data-id="${id}">Экипировать</button>
+      </div>`;
+    }).join('');
   }
-};
+  const eq = getItemStats();
+  document.getElementById('equip-stats').innerHTML =
+    `⚔️ Атака: <b>${getTotalAtk()}</b> (экип +${eq.atk}) · 🛡️ Защита: <b>${getTotalDef()}</b> (экип +${eq.def}) · ❤️ HP: <b>${getMaxHp()}</b> (экип +${eq.hp})`;
+}
 
-document.getElementById('prestige-btn').onclick = () => {
-  const total = state.grid.reduce((s, t) => s + t, 0);
-  if (state.balance < 50000 && total < 20) {
-    toast('Для престижа нужно 50K ₿ или развитая сетка');
-    return;
+// ================= SHOP =================
+function renderShop() {
+  const goldEl = document.getElementById('shop-gold-list');
+  const crystalEl = document.getElementById('shop-crystal-list');
+  const itemHtml = (it) => {
+    const owned = !it.isConsumable && state.inventory.includes(it.id);
+    return `<div class="shop-row">
+      <div><b>${it.icon ? it.icon + ' ' : ''}${it.name}</b><div class="muted">${it.desc}</div></div>
+      <button class="btn small ${it.currency === 'crystal' ? 'pink' : 'cyan'}" data-action="buy" data-id="${it.id}" ${owned ? 'disabled' : ''}>${owned ? 'Куплено' : it.price + (it.currency === 'crystal' ? ' 💎' : ' 💰')}</button>
+    </div>`;
+  };
+  goldEl.innerHTML = SHOP_ITEMS.filter(i => i.currency === 'gold').map(itemHtml).join('');
+  crystalEl.innerHTML = SHOP_ITEMS.filter(i => i.currency === 'crystal').map(itemHtml).join('');
+}
+
+function buyShopItem(id) {
+  const item = SHOP_ITEMS.find(i => i.id === id);
+  if (!item) return;
+  if (!item.isConsumable && state.inventory.includes(id)) { toast('Уже куплено'); return; }
+  if (item.currency === 'gold') {
+    if (state.gold < item.price) { toast('Недостаточно золота'); return; }
+    state.gold -= item.price;
+  } else {
+    if (state.crystals < item.price) { toast('Недостаточно кристаллов'); return; }
+    state.crystals -= item.price;
   }
-  state.chips += 1;
-  state.grid = Array(16).fill(0);
-  state.balance = 100;
-  state.bossHp = state.bossMaxHp = 100;
-  selectedCell = null;
-  renderGrid(); updateUI(); save();
-  toast('🧠 Престиж! +1 Чип (+25% дохода навсегда)');
-};
-
-document.getElementById('daily-btn').onclick = () => {
-  if (Date.now() - state.lastDaily >= 24 * 60 * 60 * 1000) {
-    state.lastDaily = Date.now();
-    state.gems += 5;
-    state.balance += 1000;
-    updateUI(); save(); toast('🎁 Ежедневный бонус получен!');
+  if (item.isConsumable) {
+    applyConsumable(id);
+  } else {
+    state.inventory.push(id);
+    addLog(`🛒 Куплено: ${item.name}`);
+    toast(`Куплено: ${item.name}`);
   }
-};
+  renderShop();
+  renderEquipment();
+  updateUI();
+  save();
+}
 
-document.getElementById('ref-btn').onclick = () => {
-  const link = `https://t.me/${botUsername}?startapp=ref_${userId}`;
-  const text = 'Играй в NEON MERGE — сливай кибер-ядра и качай Синдикат!';
-  const share = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
-  if (tg.openTelegramLink) tg.openTelegramLink(share);
-  else window.open(share, '_blank');
-};
+function applyConsumable(id) {
+  const now = Date.now();
+  if (id === 'c_potion') { state.potions += 1; toast('+1 зелье'); }
+  else if (id === 'c_potion_pack') { state.potions += 5; toast('+5 зелий'); }
+  else if (id === 'c_buff_dmg') { state.buffs.dmgUntil = now + 300000; toast('🔥 x2 урон на 5 мин'); }
+  else if (id === 'c_buff_gold') { state.buffs.goldUntil = now + 300000; toast('💰 x2 золото на 5 мин'); }
+  else if (id === 'c_buff_speed') { state.buffs.speedUntil = now + 300000; toast('⚡ скорость на 5 мин'); }
+  else if (id === 'c_buff_all') {
+    state.buffs.dmgUntil = now + 600000;
+    state.buffs.goldUntil = now + 600000;
+    state.buffs.speedUntil = now + 600000;
+    toast('🌈 Все баффы на 10 мин');
+  }
+  addLog('✨ Активирован предмет: ' + id);
+}
 
-document.getElementById('promo-btn').onclick = () => {
-  const code = (document.getElementById('promo-input').value || '').trim().toUpperCase();
+function claimDaily() {
+  if (Date.now() - state.lastDaily < 86400000) return;
+  state.lastDaily = Date.now();
+  state.gold += 500;
+  state.crystals += 2;
+  addLog('🎁 Ежедневный бонус: +500 золота, +2 кристалла.');
+  toast('Бонус получен!');
+  updateUI();
+  save();
+}
+
+function openPayment(pack) {
+  const url = `https://t.me/${BOT_USERNAME}?start=buy_${pack}`;
+  if (tg.openTelegramLink) tg.openTelegramLink(url); else window.open(url, '_blank');
+  toast('Перенаправление к боту... В демо используйте промокод STAR100');
+}
+
+// ================= PROMO =================
+function applyPromo() {
+  const input = document.getElementById('promo-input');
+  const code = (input.value || '').trim().toUpperCase();
   if (!code) return;
-  if (state.usedPromos.includes(code)) { toast('Уже использован'); return; }
-  if (code === 'NEON2026') {
-    state.gems += 50;
-    state.balance += 25000;
-    state.boostUntil = Date.now() + 300000;
-    state.usedPromos.push(code);
-    toast('🎟️ NEON2026: +50 💎, +25K ₿, буст 5 мин!');
-  } else if (code === 'START') {
-    state.gems += 10;
-    state.balance += 5000;
-    state.usedPromos.push(code);
-    toast('🎟️ START: +10 💎, +5K ₿!');
-  } else {
-    toast('Неверный промокод');
-    return;
+  if (state.usedPromos.includes(code)) { toast('Промокод уже использован'); return; }
+  const promo = PROMOS[code];
+  if (!promo) { toast('Неверный промокод'); return; }
+  if (promo.gold) state.gold += promo.gold;
+  if (promo.crystals) state.crystals += promo.crystals;
+  if (promo.potions) state.potions += promo.potions;
+  if (promo.units) state.units += promo.units;
+  if (promo.items) {
+    for (const id of promo.items) {
+      if (!state.inventory.includes(id)) state.inventory.push(id);
+    }
   }
-  updateUI(); save();
-};
+  state.usedPromos.push(code);
+  input.value = '';
+  addLog(`🎟️ Промокод ${code} активирован!`);
+  toast('Промокод применён!');
+  updateUI();
+  renderShop();
+  renderEquipment();
+  save();
+}
 
-// Вкладки
-document.querySelectorAll('.tabs button').forEach(btn => {
+// ================= MARKET / EXCHANGE =================
+function exchangeGold() {
+  if (state.gold < 1000) { toast('Нужно 1000 золота'); return; }
+  state.gold -= 1000;
+  state.crystals += 1;
+  addLog('💱 1000 золота → 1 кристалл.');
+  updateUI();
+  save();
+}
+function exchangeCrystal() {
+  if (state.crystals < 1) { toast('Нужен 1 кристалл'); return; }
+  state.crystals -= 1;
+  state.units += CRYSTAL_TO_UNITS;
+  addLog('💱 1 кристалл → 1e17 units.');
+  updateUI();
+  save();
+}
+function requestWithdraw() {
+  if (state.units <= 0) { toast('Нет средств для вывода'); return; }
+  const rub = formatRub(state.units);
+  addLog(`💸 Заявка на вывод ${rub} создана (симуляция).`);
+  toast('Заявка создана (демо)');
+  state.units = 0;
+  updateUI();
+  save();
+}
+
+// ================= UI =================
+function updateBattlePanel() {
+  const e = state.enemy;
+  document.getElementById('enemy-name').textContent = e.name;
+  document.getElementById('enemy-level').textContent = 'Ур. ' + e.level;
+  const hp = Math.max(0, Math.floor(e.hp));
+  document.getElementById('enemy-hp-text').textContent = `${hp} / ${e.maxHp}`;
+  document.getElementById('enemy-hp-fill').style.width = Math.max(0, Math.min(100, (e.hp / e.maxHp) * 100)) + '%';
+  document.getElementById('potions-count').textContent = state.potions;
+  const autoBtn = document.getElementById('btn-auto');
+  autoBtn.textContent = 'Авто: ' + (state.autoAttack ? 'ВКЛ' : 'ВЫКЛ');
+  autoBtn.classList.toggle('active', state.autoAttack);
+  document.getElementById('btn-attack').disabled = state.hp <= 0 || e.hp <= 0;
+}
+
+function updateBossPanel() {
+  const b = state.boss;
+  document.getElementById('boss-name').textContent = b.defeated ? '💀 Босс повержен' : '👹 Древний Кибер-Босс';
+  document.getElementById('boss-level').textContent = 'Ур. ' + b.level;
+  const hp = Math.max(0, Math.floor(b.hp));
+  document.getElementById('boss-hp-text').textContent = `${hp} / ${b.maxHp}`;
+  document.getElementById('boss-hp-fill').style.width = Math.max(0, Math.min(100, (b.hp / b.maxHp) * 100)) + '%';
+  const status = document.getElementById('boss-status');
+  if (b.defeated) status.textContent = 'Возвращайтесь завтра за новым боссом!';
+  else status.textContent = `Награда: ${fmt(2000 * b.level)} 💰, ${3 + b.level} 💎, ${fmt(300 * b.level)} XP`;
+  document.getElementById('btn-boss-attack').disabled = b.defeated || state.hp <= 0 || b.hp <= 0;
+}
+
+function updateBuffList() {
+  const el = document.getElementById('buff-list');
+  const now = Date.now();
+  const buffs = [];
+  if (now < state.buffs.dmgUntil) buffs.push('🔥 x2 урон: ' + fmtTime(state.buffs.dmgUntil - now));
+  if (now < state.buffs.goldUntil) buffs.push('💰 x2 золото: ' + fmtTime(state.buffs.goldUntil - now));
+  if (now < state.buffs.speedUntil) buffs.push('⚡ скорость: ' + fmtTime(state.buffs.speedUntil - now));
+  el.innerHTML = buffs.length ? buffs.map(b => `<span class="buff-chip">${b}</span>`).join('') : '<span class="muted">Нет активных баффов</span>';
+}
+
+function updateMarketPanel() {
+  const unitsEl = document.getElementById('market-units');
+  const rubEl = document.getElementById('market-rubles');
+  if (!unitsEl) return;
+  unitsEl.textContent = fmtUnits(state.units);
+  rubEl.textContent = formatRub(state.units);
+}
+
+function updateDailyButton() {
+  const btn = document.getElementById('daily-btn');
+  if (!btn) return;
+  const ready = Date.now() - state.lastDaily >= 86400000;
+  btn.disabled = !ready;
+  if (ready) btn.textContent = '🎁 Забрать ежедневный бонус (+500 💰, +2 💎)';
+  else {
+    const h = Math.ceil((86400000 - (Date.now() - state.lastDaily)) / 3600000);
+    btn.textContent = `⏳ Бонус через ${h} ч`;
+  }
+}
+
+function updateUI() {
+  const maxHp = getMaxHp();
+  if (state.hp > maxHp) state.hp = maxHp;
+  document.getElementById('ui-level').textContent = state.level;
+  document.getElementById('ui-hp').textContent = Math.max(0, Math.floor(state.hp)) + '/' + maxHp;
+  document.getElementById('ui-hp-fill').style.width = Math.max(0, Math.min(100, (state.hp / maxHp) * 100)) + '%';
+  document.getElementById('ui-atk').textContent = getTotalAtk();
+  document.getElementById('ui-def').textContent = getTotalDef();
+  document.getElementById('ui-gold').textContent = fmt(state.gold);
+  document.getElementById('ui-crystals').textContent = fmt(state.crystals);
+  document.getElementById('ui-rubles').textContent = formatRub(state.units);
+  updateBattlePanel();
+  updateBossPanel();
+  updateBuffList();
+  updateMarketPanel();
+  updateDailyButton();
+}
+
+// ================= EVENTS =================
+document.querySelectorAll('#tabs button').forEach(btn => {
   btn.onclick = () => {
-    document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('active'));
     document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
     btn.classList.add('active');
-    document.getElementById('panel-' + btn.dataset.panel).classList.add('active');
+    const tab = btn.dataset.tab;
+    document.getElementById('panel-' + tab).classList.add('active');
+    if (tab === 'battle') { combatTarget = 'enemy'; lastEnemyAttack = Date.now(); updateEnemyVisualForTarget(); }
+    if (tab === 'boss') { combatTarget = 'boss'; lastEnemyAttack = Date.now(); updateEnemyVisualForTarget(); }
+    if (tab === 'equip') renderEquipment();
+    if (tab === 'shop') renderShop();
+    if (tab === 'market') updateMarketPanel();
+    updateUI();
   };
 });
 
-// Основной цикл (10 раз в секунду)
-setInterval(() => {
-  state.balance += getDps() / 10;
-  updateUI();
-}, 100);
+document.getElementById('btn-attack').onclick = playerAttack;
+document.getElementById('btn-boss-attack').onclick = () => { combatTarget = 'boss'; playerAttack(); };
+document.getElementById('btn-auto').onclick = () => { state.autoAttack = !state.autoAttack; updateUI(); save(); };
+document.getElementById('btn-heal').onclick = usePotion;
+document.getElementById('daily-btn').onclick = claimDaily;
 
-setInterval(save, 5000);
+document.getElementById('panel-container').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const action = btn.dataset.action;
+  if (action === 'equip') equipItem(btn.dataset.id);
+  else if (action === 'unequip') unequipSlot(btn.dataset.slot);
+  else if (action === 'buy') buyShopItem(btn.dataset.id);
+  else if (action === 'exchange-gold') exchangeGold();
+  else if (action === 'exchange-crystal') exchangeCrystal();
+  else if (action === 'withdraw') requestWithdraw();
+  else if (action === 'promo') applyPromo();
+  else if (action === 'buy-stars') openPayment(btn.dataset.pack);
+});
 
-// Реферальный бонус при старте
-const startParam = tg.initDataUnsafe?.start_param;
-if (startParam && startParam.startsWith('ref_') && !localStorage.getItem('ref_bonus_' + userId)) {
-  localStorage.setItem('ref_bonus_' + userId, '1');
-  state.gems += 10;
-  state.balance += 5000;
-  toast('🤝 Вы пришли по приглашению: +10 💎, +5000 ₿');
+// ================= GAME LOOP =================
+let lastUI = 0;
+function gameTick() {
+  const now = Date.now();
+  if (state.hp > 0) {
+    const isBoss = combatTarget === 'boss';
+    const target = isBoss ? state.boss : state.enemy;
+    const alive = isBoss ? (!state.boss.defeated && state.boss.hp > 0) : state.enemy.hp > 0;
+    const interval = isBoss ? 2000 : 2500;
+    if (alive && now - lastEnemyAttack >= interval) {
+      lastEnemyAttack = now;
+      enemyAttack();
+    }
+    if (state.autoAttack) {
+      const aaInterval = (now < state.buffs.speedUntil) ? 500 : 1000;
+      if (now - lastAutoAttack >= aaInterval) {
+        lastAutoAttack = now;
+        playerAttack();
+      }
+    }
+  }
+  checkDailyBoss();
+  if (now - lastUI >= 100) {
+    lastUI = now;
+    updateUI();
+  }
+  saveThrottled();
 }
 
+// ================= INIT =================
+initThree();
 load();
+setInterval(gameTick, 100);
 </script>
 </body>
 </html>
