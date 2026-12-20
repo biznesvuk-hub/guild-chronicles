@@ -3,9 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>WARLANDS — Хроники Земель</title>
+<title>WARLANDS — Хроники Земель 3D</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
   html, body {
@@ -13,542 +12,462 @@
     background: #070b12; color: #f0e6d2;
     font-family: "Trebuchet MS", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  #canvas-container { position: fixed; inset: 0; z-index: 0; }
-  #canvas-container canvas { display: block; width: 100% !important; height: 100% !important; }
+  #world-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; touch-action: none; }
 
-  /* ================= TOP LEFT: HERO PLATE ================= */
-  .top-left-plate {
-    position: fixed; top: 8px; left: 8px; z-index: 20;
-    display: flex; flex-direction: column; gap: 4px; pointer-events: none;
+  /* ===== TOP HUD ===== */
+  #hud-top {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    padding: calc(4px + env(safe-area-inset-top)) 6px 4px;
+    background: linear-gradient(180deg, rgba(6,10,18,0.95) 0%, rgba(6,10,18,0.78) 85%, transparent 100%);
+    pointer-events: none;
   }
-  .logo-banner {
-    pointer-events: auto;
-    width: 122px; height: 44px; border-radius: 6px;
-    background: linear-gradient(135deg, #2b1d6e 0%, #4b2ca8 50%, #1a1240 100%);
-    border: 2px solid #c8a24a; box-shadow: 0 2px 8px rgba(0,0,0,0.7), inset 0 0 8px rgba(255,215,0,0.3);
+  .hud-row-1 {
+    display: flex; align-items: center; gap: 5px; margin-bottom: 4px; pointer-events: auto;
+  }
+  .logo-box {
+    width: 74px; height: 38px; border-radius: 6px; flex-shrink: 0;
+    background: linear-gradient(135deg, #2b1d6e, #4b2ca8 55%, #1a1240);
+    border: 1.5px solid #c8a24a; box-shadow: 0 2px 6px rgba(0,0,0,0.7);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    cursor: pointer; position: relative;
+    cursor: pointer;
   }
-  .logo-banner b { font-size: 11px; letter-spacing: 1px; color: #fff; text-shadow: 0 1px 2px #000; }
-  .logo-banner span { font-size: 8px; color: #ffd966; letter-spacing: 0.8px; }
+  .logo-box b { font-size: 9px; letter-spacing: 0.5px; color: #fff; }
+  .logo-box span { font-size: 7px; color: #ffd966; }
 
   .hero-plate {
-    pointer-events: auto;
-    display: flex; align-items: center; gap: 6px;
-    background: rgba(10,14,24,0.82); border: 1px solid #5c4a28; border-radius: 10px;
-    padding: 4px 8px 4px 4px; width: 210px;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.65);
-    backdrop-filter: blur(6px);
+    display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0;
+    background: rgba(10,14,24,0.88); border: 1px solid #6b5835; border-radius: 8px;
+    padding: 3px 5px 3px 3px;
   }
-  .avatar-wrap {
-    position: relative; width: 46px; height: 46px; border-radius: 50%;
-    border: 2px solid #e0b654; background: #1c2333; overflow: hidden; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center; font-size: 24px;
+  .avatar-box {
+    position: relative; width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    border: 1.5px solid #e0b654; background: radial-gradient(circle, #394b7a, #151c2e);
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
   }
   .avatar-lvl {
-    position: absolute; bottom: 0; right: 0;
-    background: #1d2b1f; border: 1px solid #6fcf6f; color: #fff;
-    font-size: 9px; font-weight: 800; padding: 0 4px; border-radius: 6px;
+    position: absolute; bottom: -2px; right: -3px;
+    background: #1d3b24; border: 1px solid #6fcf6f; color: #fff;
+    font-size: 8px; font-weight: 800; padding: 0 3px; border-radius: 6px;
   }
-  .hp-mp-bars { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-  .bar-line {
-    height: 9px; background: #161b26; border-radius: 5px; overflow: hidden;
-    position: relative; border: 1px solid rgba(255,255,255,0.12);
-  }
-  .bar-line.red { background: linear-gradient(90deg, #b81616, #ff3b3b); }
-  .bar-line.blue { background: linear-gradient(90deg, #165ab8, #3ba0ff); }
-  .bar-line span {
-    position: absolute; inset: 0; text-align: center; font-size: 8px; line-height: 8px;
-    font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000;
-  }
-  .hero-meta { display: flex; justify-content: space-between; align-items: center; font-size: 9px; color: #ffd700; }
-  .buffs-row { display: flex; gap: 3px; flex-wrap: wrap; width: 215px; pointer-events: auto; }
-  .buff-ic {
-    width: 24px; height: 24px; border-radius: 5px; border: 1px solid #c8a24a;
-    background: radial-gradient(circle at 30% 30%, #2962ff, #0a1140);
-    display: flex; align-items: center; justify-content: center; font-size: 12px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.6);
-  }
-  .buff-ic.more { font-size: 9px; font-weight: 700; color: #fff; background: #1a2236; }
+  .bars-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .hero-meta { display: flex; justify-content: space-between; font-size: 8px; font-weight: 700; color: #ffd700; }
+  .hero-meta .nm { color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 85px; }
+  .bar-bg { height: 8px; background: #121722; border-radius: 4px; overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,0.1); }
+  .bar-fill { height: 100%; transition: width 0.15s; }
+  .bar-fill.hp { background: linear-gradient(90deg, #c41a1a, #ff4444); }
+  .bar-fill.mp { background: linear-gradient(90deg, #165ab8, #3ba0ff); }
+  .bar-txt { position: absolute; inset: 0; text-align: center; font-size: 7px; line-height: 8px; font-weight: 800; color: #fff; text-shadow: 0 1px 1px #000; }
 
-  /* ================= TOP CENTER: CURRENCIES ================= */
-  .top-currencies {
-    position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20;
-    display: flex; align-items: center; gap: 8px; pointer-events: auto;
-  }
+  .currencies { display: flex; flex-direction: column; gap: 2px; align-items: flex-end; flex-shrink: 0; }
   .cur-pill {
-    background: rgba(8,12,20,0.85); border: 1px solid #6b5835; border-radius: 16px;
-    padding: 3px 10px; font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 5px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.6); color: #fff;
+    background: rgba(8,12,20,0.9); border: 1px solid #6b5835; border-radius: 10px;
+    padding: 1px 6px; font-size: 9px; font-weight: 800; display: flex; align-items: center; gap: 3px;
+    color: #fff; white-space: nowrap;
   }
-  .cur-pill .plus { color: #ffd700; font-size: 11px; margin-left: 2px; }
+  .cur-pill .plus { color: #ffd700; }
   .power-pill {
-    background: linear-gradient(90deg, rgba(80,20,10,0.9), rgba(35,12,8,0.9));
-    border: 1px solid #c86b35; color: #ffb870; border-radius: 16px; padding: 3px 12px;
-    font-size: 12px; font-weight: 800; display: flex; align-items: center; gap: 5px;
-    box-shadow: 0 0 10px rgba(255,100,0,0.35);
+    background: rgba(60,18,8,0.9); border: 1px solid #c86b35; color: #ffb870;
+    border-radius: 10px; padding: 1px 6px; font-size: 9px; font-weight: 800; white-space: nowrap;
   }
 
-  /* ================= TOP RIGHT: MENU ICONS & MINIMAP ================= */
-  .top-right-menu {
-    position: fixed; top: 8px; right: 128px; z-index: 20;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+  .hud-row-2 {
+    display: flex; justify-content: space-between; align-items: center; gap: 3px; pointer-events: auto;
   }
-  .icon-bar { display: flex; gap: 6px; }
-  .top-ic-btn {
-    background: none; border: none; cursor: pointer; color: #e6dec8;
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
-    font-size: 9px; font-weight: 700; text-shadow: 0 1px 3px #000; padding: 0;
+  .menu-ic-btn {
+    background: none; border: none; padding: 0; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 1px;
+    color: #e6dec8; font-size: 7.5px; font-weight: 700; text-shadow: 0 1px 2px #000;
   }
-  .top-ic-btn .circle {
-    width: 34px; height: 34px; border-radius: 50%;
+  .menu-ic-btn .circle {
+    width: 28px; height: 28px; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #f0c25b, #8c6220);
-    border: 2px solid #3a2b14; box-shadow: 0 2px 6px rgba(0,0,0,0.65);
-    display: flex; align-items: center; justify-content: center; font-size: 17px;
-    color: #2b1d08;
+    border: 1.5px solid #3a2b14; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; color: #2b1d08; box-shadow: 0 2px 5px rgba(0,0,0,0.6);
   }
-  .top-ic-btn.blue .circle { background: radial-gradient(circle at 35% 30%, #70c4ff, #1a4f8c); color: #fff; }
-  .top-ic-btn.green .circle { background: radial-gradient(circle at 35% 30%, #7ce89a, #1e6b36); color: #fff; }
-  .top-ic-btn.gold .circle { background: radial-gradient(circle at 35% 30%, #ffe570, #a67c10); }
-
-  .season-badges {
-    display: flex; gap: 6px;
-    background: rgba(10,15,25,0.82); border: 1px solid #4a5a72; border-radius: 10px;
-    padding: 3px 8px; font-size: 10px; font-weight: 700;
+  .menu-ic-btn.blue .circle { background: radial-gradient(circle at 35% 30%, #70c4ff, #1a4f8c); color: #fff; }
+  .menu-ic-btn.green .circle { background: radial-gradient(circle at 35% 30%, #7ce89a, #1e6b36); color: #fff; }
+  .season-pill {
+    background: rgba(12,20,34,0.88); border: 1px solid #4a6b8c; border-radius: 8px;
+    padding: 2px 5px; font-size: 8px; font-weight: 700; color: #cfe4ff; text-align: center;
   }
-  .season-badges span { display: flex; align-items: center; gap: 3px; color: #d8e6ff; }
 
+  /* ===== MINIMAP ===== */
   .minimap-wrap {
-    position: fixed; top: 8px; right: 8px; z-index: 20;
-    width: 114px; height: 114px; border-radius: 50%;
-    border: 2px solid #8c784e; background: rgba(10,14,24,0.8);
-    overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,0.75);
+    position: fixed; top: calc(82px + env(safe-area-inset-top)); right: 6px; z-index: 18;
+    width: 68px; height: 68px; border-radius: 50%;
+    border: 2px solid #8c784e; background: rgba(8,12,20,0.85); overflow: hidden;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.7);
   }
   #minimap-canvas { width: 100%; height: 100%; display: block; }
-  .minimap-label {
-    position: fixed; top: 126px; right: 10px; z-index: 20;
-    font-size: 10px; font-weight: 700; color: #e6dec8;
-    background: rgba(8,12,20,0.8); padding: 2px 8px; border-radius: 8px;
-    border: 1px solid #4a3e28; text-shadow: 0 1px 2px #000;
+  .minimap-lbl {
+    position: fixed; top: calc(152px + env(safe-area-inset-top)); right: 6px; z-index: 18;
+    font-size: 8px; font-weight: 700; color: #e6dec8; background: rgba(8,12,20,0.85);
+    padding: 1px 5px; border-radius: 6px; border: 1px solid #4a3e28; white-space: nowrap;
   }
 
-  /* ================= LEFT: QUEST TRACKER ================= */
-  .quest-panel {
-    position: fixed; top: 170px; left: 54px; z-index: 15;
-    width: 205px; background: rgba(10,14,24,0.78);
-    border: 1px solid #3c4e68; border-radius: 10px; padding: 6px 8px;
-    backdrop-filter: blur(6px);
+  /* ===== LEFT CONTROLS & QUESTS ===== */
+  .side-btns {
+    position: fixed; top: calc(84px + env(safe-area-inset-top)); left: 6px; z-index: 18;
+    display: flex; flex-direction: column; gap: 6px;
   }
-  .quest-tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+  .side-btn {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, #1e2940, #101624);
+    border: 1px solid #6b5835; color: #ffd966; font-size: 15px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.6);
+  }
+  .quest-box {
+    position: fixed; top: calc(84px + env(safe-area-inset-top)); left: 42px; z-index: 17;
+    width: 148px; background: rgba(10,14,24,0.82); border: 1px solid #3c4e68;
+    border-radius: 8px; padding: 4px 6px; backdrop-filter: blur(4px);
+  }
+  .quest-head { display: flex; gap: 3px; margin-bottom: 3px; }
   .quest-tab {
-    flex: 1; text-align: center; font-size: 10px; font-weight: 700; padding: 3px 4px;
-    border-radius: 6px; background: rgba(25,34,50,0.9); color: #9ab0cc; cursor: pointer;
-    border: 1px solid transparent;
+    flex: 1; text-align: center; font-size: 8px; font-weight: 700; padding: 2px;
+    border-radius: 4px; background: #182236; color: #9ab0cc;
   }
-  .quest-tab.active { color: #ffd966; border-color: #c8a24a; background: rgba(45,35,18,0.9); }
-  .quest-item {
-    font-size: 10px; color: #e2ecff; padding: 4px 2px; border-bottom: 1px dashed rgba(255,255,255,0.08);
-    display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+  .quest-tab.active { background: #3a2c14; color: #ffd966; border: 1px solid #c8a24a; }
+  .q-row {
+    font-size: 8.5px; color: #e2ecff; padding: 2px 0; display: flex; justify-content: space-between;
+    border-bottom: 1px dashed rgba(255,255,255,0.08); cursor: pointer;
   }
-  .quest-item:hover { color: #ffd966; }
-  .quest-loc { color: #5ad67d; font-size: 9px; }
+  .q-row span.loc { color: #5ad67d; font-size: 8px; }
 
-  .side-mini-icons {
-    position: fixed; top: 175px; left: 8px; z-index: 15;
-    display: flex; flex-direction: column; gap: 8px;
-  }
-  .side-mini-btn {
-    width: 36px; height: 36px; border-radius: 8px;
-    background: linear-gradient(135deg, #1b2436, #101624);
-    border: 1px solid #5c4a28; color: #ffd966;
-    display: flex; align-items: center; justify-content: center; font-size: 16px;
-    cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.6);
-  }
-
-  /* ================= BOTTOM LEFT: CHAT & LOOT ================= */
-  .chat-panel {
-    position: fixed; bottom: 8px; left: 8px; z-index: 18;
-    width: 330px; background: rgba(8,12,20,0.8);
-    border: 1px solid #2f3d54; border-radius: 8px; overflow: hidden;
-    backdrop-filter: blur(6px);
+  /* ===== BOTTOM CHAT ===== */
+  .chat-box {
+    position: fixed; bottom: calc(6px + env(safe-area-inset-bottom)); left: 6px; z-index: 18;
+    width: calc(100vw - 140px); max-width: 230px;
+    background: rgba(8,12,20,0.84); border: 1px solid #2f3d54; border-radius: 8px;
+    overflow: hidden; backdrop-filter: blur(4px);
   }
   .chat-tabs {
-    display: flex; gap: 8px; padding: 4px 8px; background: rgba(15,22,35,0.9);
-    font-size: 9px; font-weight: 700; color: #8fa2bf; border-bottom: 1px solid #232e42;
+    display: flex; gap: 5px; padding: 2px 5px; background: rgba(15,22,35,0.92);
+    font-size: 7.5px; font-weight: 700; color: #8fa2bf; border-bottom: 1px solid #232e42;
   }
   .chat-tabs span.active { color: #ffd700; }
   .chat-body {
-    height: 118px; overflow-y: auto; padding: 4px 8px; font-size: 10px; line-height: 1.35;
+    height: 64px; overflow-y: auto; padding: 3px 5px; font-size: 8.5px; line-height: 1.3;
   }
-  .chat-loot {
-    background: linear-gradient(90deg, rgba(70,28,28,0.6), rgba(30,16,16,0.6));
-    border-left: 2px solid #ff7b3b; padding: 3px 6px; margin-bottom: 4px; border-radius: 4px;
+  .loot-item {
+    background: rgba(70,28,28,0.55); border-left: 2px solid #ff7b3b;
+    padding: 2px 4px; margin-bottom: 3px; border-radius: 3px; font-size: 8px;
   }
-  .chat-loot b { color: #ff8c66; }
-  .chat-loot .reward-line { color: #ffd966; font-size: 9px; display: flex; justify-content: space-between; align-items: center; }
-  .chat-loot .loot-btn {
-    background: #2f82ff; color: #fff; border: none; border-radius: 8px;
-    font-size: 8px; padding: 1px 5px; font-weight: 700; cursor: pointer;
+  .loot-item b { color: #ff9e7a; }
+  .loot-item .rew { color: #ffd966; display: flex; justify-content: space-between; align-items: center; margin-top: 1px; }
+  .loot-item .lbtn { background: #2f82ff; color: #fff; border: none; border-radius: 5px; font-size: 7px; padding: 1px 4px; font-weight: 700; }
+  .chat-input-row { display: flex; border-top: 1px solid #232e42; background: rgba(5,8,14,0.92); }
+  .chat-input-row input {
+    flex: 1; background: transparent; border: none; color: #fff; padding: 3px 5px;
+    font-size: 8.5px; outline: none; min-width: 0; user-select: text;
   }
-  .chat-input-bar {
-    display: flex; border-top: 1px solid #232e42; background: rgba(5,8,14,0.9);
-  }
-  .chat-input-bar input {
-    flex: 1; background: transparent; border: none; color: #fff; padding: 5px 8px;
-    font-size: 10px; outline: none; user-select: text;
-  }
-  .chat-send {
-    background: #2a3b58; color: #ffd700; border: none; padding: 0 10px; font-size: 10px; font-weight: 700; cursor: pointer;
+  .chat-input-row button {
+    background: #2a3b58; color: #ffd700; border: none; padding: 0 7px; font-size: 9px; font-weight: 700;
   }
 
-  /* ================= BOTTOM CENTER: SKILL BARS ================= */
+  /* ===== SKILL DOCK ===== */
   .skill-dock {
-    position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 19;
-    display: flex; flex-direction: column; gap: 4px; align-items: center;
+    position: fixed; bottom: calc(76px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    z-index: 19; display: flex; flex-direction: column; gap: 3px; align-items: center;
   }
-  .skill-row { display: flex; gap: 4px; }
+  .skill-row { display: flex; gap: 3px; }
   .slot {
-    width: 40px; height: 40px; border-radius: 6px;
-    border: 2px solid #c8a24a;
+    width: 31px; height: 31px; border-radius: 5px; border: 1.5px solid #c8a24a;
     background: radial-gradient(circle at 35% 30%, #2d4b8e, #101a38);
-    position: relative; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; font-size: 19px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.7);
-    transition: transform 0.08s;
+    position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.65);
   }
   .slot:active { transform: scale(0.92); }
-  .slot.small { width: 34px; height: 34px; font-size: 15px; }
   .slot.item-slot { border-color: #7c8ea6; background: radial-gradient(circle at 35% 30%, #2b3342, #10141c); }
-  .slot .key-hint {
-    position: absolute; top: 1px; left: 3px; font-size: 8px; font-weight: 800;
-    color: #d6e4ff; text-shadow: 0 1px 2px #000;
-  }
-  .slot .count-hint {
-    position: absolute; bottom: 1px; right: 3px; font-size: 8px; font-weight: 800;
-    color: #fff; text-shadow: 0 1px 2px #000;
-  }
+  .slot .key-hint { position: absolute; top: 1px; left: 2px; font-size: 6.5px; font-weight: 800; color: #d6e4ff; }
+  .slot .cnt-hint { position: absolute; bottom: 0px; right: 2px; font-size: 6.5px; font-weight: 800; color: #fff; }
   .slot .cd-hint {
-    position: absolute; inset: 0; border-radius: 4px; background: rgba(0,0,0,0.68);
-    color: #ffd700; font-size: 10px; font-weight: 800;
-    display: none; align-items: center; justify-content: center;
+    position: absolute; inset: 0; border-radius: 3px; background: rgba(0,0,0,0.72);
+    color: #ffd700; font-size: 8.5px; font-weight: 800; display: none; align-items: center; justify-content: center;
   }
-  .slot .gem-dot {
-    position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%);
-    display: flex; gap: 2px;
-  }
-  .gem-dot i { width: 5px; height: 5px; border-radius: 50%; background: #ff4d6d; display: block; border: 1px solid #000; }
 
-  /* ================= BOTTOM RIGHT: ATTACK / AFK ================= */
-  .bottom-right-controls {
-    position: fixed; bottom: 12px; right: 14px; z-index: 20;
-    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  /* ===== BOTTOM RIGHT ATTACK / AFK ===== */
+  .right-controls {
+    position: fixed; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 20;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
   }
   .afk-btn {
-    width: 46px; height: 46px; border-radius: 50%;
+    width: 38px; height: 38px; border-radius: 50%;
     background: radial-gradient(circle, #2b3f66, #11192c);
-    border: 2px solid #c8a24a; color: #fff; font-size: 18px; cursor: pointer;
+    border: 2px solid #c8a24a; color: #fff; font-size: 15px; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.7);
   }
-  .afk-btn.active { border-color: #00ff9d; box-shadow: 0 0 14px rgba(0,255,157,0.65); }
+  .afk-btn.active { border-color: #00ff9d; box-shadow: 0 0 12px rgba(0,255,157,0.7); }
   .attack-btn {
-    width: 68px; height: 68px; border-radius: 50%;
+    width: 56px; height: 56px; border-radius: 50%;
     background: radial-gradient(circle at 35% 30%, #3a4b6e, #141b2c);
-    border: 3px solid #c8a24a; color: #e6dec8; cursor: pointer;
+    border: 2.5px solid #c8a24a; color: #e6dec8; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-size: 11px; font-weight: 800; box-shadow: 0 4px 14px rgba(0,0,0,0.8);
+    font-size: 8px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,0.8);
   }
-  .attack-btn .swords { font-size: 24px; line-height: 1; }
+  .attack-btn .sw { font-size: 20px; line-height: 1; }
   .attack-btn:active { transform: scale(0.94); }
 
-  /* ================= MODALS (HERO & BAG, SHOP, ETC) ================= */
+  /* ===== MODAL: HERO & BAG ===== */
   .modal-overlay {
-    position: fixed; inset: 0; z-index: 50;
-    background: rgba(4, 7, 13, 0.78); backdrop-filter: blur(4px);
-    display: none; align-items: center; justify-content: center; padding: 14px;
+    position: fixed; inset: 0; z-index: 60; background: rgba(4,7,13,0.84);
+    backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 6px;
   }
   .modal-overlay.open { display: flex; }
 
   .war-modal {
-    width: min(1120px, 96vw); height: min(680px, 92vh);
-    background: linear-gradient(180deg, #162033 0%, #0d1320 100%);
-    border: 2px solid #b89648; border-radius: 10px;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.9);
+    width: min(760px, 98vw); height: min(660px, 94vh);
+    background: linear-gradient(180deg, #162033 0%, #0c111d 100%);
+    border: 1.5px solid #c8a24a; border-radius: 10px;
     display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.9);
   }
   .modal-header {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 10px 16px; background: rgba(8,12,20,0.9);
-    border-bottom: 1px solid #3c4e68;
+    padding: 6px 10px; background: rgba(8,12,20,0.95); border-bottom: 1px solid #354663;
   }
-  .modal-title { font-size: 16px; font-weight: 800; color: #e6d5a8; letter-spacing: 1px; }
+  .modal-title { font-size: 13px; font-weight: 800; color: #e6d5a8; letter-spacing: 0.6px; }
   .modal-close {
     background: #21304a; color: #fff; border: 1px solid #6b7fa0; border-radius: 6px;
-    width: 30px; height: 30px; cursor: pointer; font-size: 16px; font-weight: 700;
+    width: 26px; height: 26px; cursor: pointer; font-size: 14px; font-weight: 700;
   }
 
-  /* Hero & Bag layout */
-  .hero-modal-body { flex: 1; display: flex; overflow: hidden; }
-  .hero-sidebar {
-    width: 82px; background: rgba(8,12,20,0.75); border-right: 1px solid #26334a;
-    display: flex; flex-direction: column; padding: 6px 4px; gap: 4px; overflow-y: auto;
+  .hero-modal-tabs {
+    display: flex; gap: 3px; padding: 4px 6px; background: #101828;
+    border-bottom: 1px solid #26334a; overflow-x: auto;
   }
-  .hero-side-btn {
-    background: transparent; border: 1px solid transparent; color: #9cb0cc;
-    border-radius: 8px; padding: 6px 2px; font-size: 9px; font-weight: 700; cursor: pointer;
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
+  .hm-tab {
+    background: #182338; color: #9cb0cc; border: 1px solid #2e3e5c; border-radius: 6px;
+    padding: 4px 8px; font-size: 9.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
-  .hero-side-btn .ic { font-size: 20px; }
-  .hero-side-btn.active {
-    background: linear-gradient(135deg, #2b3b5c, #192438);
-    border-color: #c8a24a; color: #ffd966;
+  .hm-tab.active { background: #2c4066; color: #ffd966; border-color: #c8a24a; }
+
+  .hero-modal-content { flex: 1; overflow-y: auto; padding: 8px; }
+
+  .hero-layout {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  @media (max-width: 560px) {
+    .hero-layout { grid-template-columns: 1fr; }
   }
 
-  .hero-center-pane {
-    flex: 1.15; padding: 10px 14px; display: flex; flex-direction: column;
-    border-right: 1px solid #26334a; overflow-y: auto;
+  .hero-panel {
+    background: rgba(12,18,30,0.85); border: 1px solid #2d3e5c; border-radius: 8px; padding: 8px;
   }
-  .hero-top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-  .hero-name-title { font-size: 16px; font-weight: 800; color: #fff; }
-  .hero-sub-title { font-size: 11px; color: #9cb0cc; }
-  .mini-pill-btn {
-    background: #20304a; color: #d6e4ff; border: 1px solid #4a6084; border-radius: 6px;
-    padding: 3px 8px; font-size: 10px; font-weight: 700; cursor: pointer;
-  }
-  .virtue-bar {
-    font-size: 10px; color: #d8c8ff; background: rgba(70,40,120,0.45);
-    border: 1px solid #8055c9; border-radius: 4px; padding: 2px 6px; margin-bottom: 6px; text-align: center;
+  .hero-top-line { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .hero-name { font-size: 14px; font-weight: 800; color: #fff; }
+  .hero-sub { font-size: 9.5px; color: #9cb0cc; }
+  .virtue-strip {
+    font-size: 8.5px; color: #d8c8ff; background: rgba(70,40,120,0.45);
+    border: 1px solid #8055c9; border-radius: 4px; padding: 2px 5px; margin-bottom: 6px; text-align: center;
   }
 
-  .equip-stage {
-    position: relative; flex: 1; min-height: 240px;
-    display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 50% 60%, rgba(65,92,138,0.35), transparent 70%);
-    border-radius: 10px; margin-bottom: 8px;
+  /* 3D Hero Preview Stage */
+  .preview-stage {
+    position: relative; display: flex; flex-direction: column; align-items: center;
+    background: radial-gradient(circle at 50% 65%, rgba(70,105,160,0.35), rgba(6,10,18,0.85) 75%);
+    border: 1px solid #3c5278; border-radius: 8px; padding: 4px; margin-bottom: 6px;
   }
-  #hero-preview-canvas {
-    width: 170px; height: 230px; border-radius: 10px;
-    border: 1px solid rgba(200,162,74,0.35); background: rgba(5,8,15,0.45);
+  #hero3d-canvas {
+    width: 190px; height: 210px; display: block; cursor: grab; touch-action: none;
+    border-radius: 6px;
   }
-  .equip-slot-box {
-    position: absolute; width: 68px;
-    background: rgba(12,18,30,0.92); border: 1px solid #4a6084; border-radius: 8px;
-    padding: 4px; text-align: center; cursor: pointer;
+  .preview-hint { font-size: 8px; color: #8fa2bf; margin-top: 1px; }
+
+  /* 6 Equip Slots Grid */
+  .equip-grid-6 {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px;
   }
-  .equip-slot-box:hover { border-color: #ffd966; }
-  .equip-slot-box .eq-ic {
-    width: 40px; height: 40px; margin: 0 auto 2px; border-radius: 6px;
+  .eq-cell {
+    background: rgba(16,24,40,0.92); border: 1px solid #42577a; border-radius: 6px;
+    padding: 4px 2px; text-align: center; cursor: pointer;
+  }
+  .eq-cell:hover { border-color: #ffd966; }
+  .eq-cell .eq-ic {
+    width: 34px; height: 34px; margin: 0 auto 2px; border-radius: 5px;
     background: radial-gradient(circle at 35% 30%, #395588, #162038);
     border: 1px solid #6f8ab5; display: flex; align-items: center; justify-content: center;
-    font-size: 20px; position: relative;
+    font-size: 18px; position: relative;
   }
-  .equip-slot-box .eq-plus {
-    position: absolute; top: -4px; left: -4px; background: #1f4d2e; border: 1px solid #6fcf6f;
-    color: #fff; font-size: 9px; font-weight: 800; padding: 0 4px; border-radius: 4px;
+  .eq-cell .eq-plus {
+    position: absolute; top: -3px; left: -3px; background: #1f4d2e; border: 1px solid #6fcf6f;
+    color: #fff; font-size: 8px; font-weight: 800; padding: 0 3px; border-radius: 3px;
   }
-  .equip-slot-box .eq-lbl { font-size: 9px; color: #a8bcd8; margin-top: 2px; }
-  .gems-row { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
-  .gems-row i { width: 6px; height: 6px; border-radius: 50%; display: block; }
+  .eq-cell .eq-name { font-size: 8.5px; color: #a8bcd8; }
+  .eq-cell .gems { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
+  .eq-cell .gems i { width: 5px; height: 5px; border-radius: 50%; display: block; }
 
-  .stats-grid-box {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-    background: rgba(8,12,20,0.75); border: 1px solid #2b3a54; border-radius: 8px; padding: 8px;
-    font-size: 11px; margin-bottom: 8px;
+  /* Stats box */
+  .stats-box {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px;
+    background: rgba(8,12,20,0.8); border: 1px solid #2b3a54; border-radius: 6px;
+    padding: 6px; font-size: 9.5px; margin-bottom: 6px;
   }
-  .stat-cell { display: flex; justify-content: space-between; padding: 1px 4px; }
-  .stat-cell b { color: #fff; }
-  .hero-bottom-tabs { display: flex; gap: 6px; }
-  .hero-bottom-tabs button {
+  .stat-row { display: flex; justify-content: space-between; }
+  .stat-row b { color: #fff; }
+
+  .sub-btn-row { display: flex; gap: 4px; }
+  .sub-btn-row button {
     flex: 1; background: #182338; color: #9cb0cc; border: 1px solid #354663;
-    border-radius: 6px; padding: 5px; font-size: 10px; font-weight: 700; cursor: pointer;
+    border-radius: 5px; padding: 4px 2px; font-size: 8.5px; font-weight: 700; cursor: pointer;
   }
-  .hero-bottom-tabs button.active { background: #2c3f63; color: #ffd966; border-color: #c8a24a; }
+  .sub-btn-row button.active { background: #2c3f63; color: #ffd966; border-color: #c8a24a; }
 
-  /* Bag right pane */
-  .bag-pane {
-    flex: 1.15; padding: 10px 12px; display: flex; flex-direction: column; overflow: hidden;
+  /* Bag Tab */
+  .bag-filters { display: flex; gap: 4px; margin-bottom: 6px; }
+  .bag-filter {
+    background: #182338; color: #9cb0cc; border: 1px solid #30415e; border-radius: 5px;
+    padding: 3px 8px; font-size: 9px; font-weight: 700; cursor: pointer;
   }
-  .bag-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
-  .bag-tab {
-    background: #182338; color: #9cb0cc; border: 1px solid #30415e; border-radius: 6px;
-    padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
-  }
-  .bag-tab.active { background: #354b70; color: #ffd966; border-color: #c8a24a; }
+  .bag-filter.active { background: #354b70; color: #ffd966; border-color: #c8a24a; }
   .bag-grid {
-    flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(7, 1fr);
-    gap: 4px; align-content: start; padding-right: 4px;
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-bottom: 6px;
   }
   .bag-cell {
-    aspect-ratio: 1; border-radius: 6px; background: radial-gradient(circle at 35% 30%, #263554, #101726);
-    border: 1px solid #42577a; position: relative; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; font-size: 18px;
+    aspect-ratio: 1; border-radius: 5px;
+    background: radial-gradient(circle at 35% 30%, #263554, #101726);
+    border: 1px solid #42577a; position: relative;
+    display: flex; align-items: center; justify-content: center; font-size: 16px; cursor: pointer;
   }
-  .bag-cell.locked { border-color: #5c4a28; background: #12141c; opacity: 0.85; }
-  .bag-cell.rare-gold { border-color: #e0b654; background: radial-gradient(circle at 35% 30%, #4d3a18, #1a1409); }
-  .bag-cell .b-plus { position: absolute; top: 1px; left: 2px; font-size: 8px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
-  .bag-cell .b-cnt { position: absolute; bottom: 1px; right: 2px; font-size: 8px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
-  .bag-cell .b-lock { position: absolute; top: 1px; right: 2px; font-size: 8px; }
-
+  .bag-cell.gold-border { border-color: #e0b654; background: radial-gradient(circle at 35% 30%, #4d3a18, #1a1409); }
+  .bag-cell .b-plus { position: absolute; top: 1px; left: 2px; font-size: 7.5px; font-weight: 800; color: #fff; }
+  .bag-cell .b-cnt { position: absolute; bottom: 1px; right: 2px; font-size: 7.5px; font-weight: 800; color: #fff; }
   .bag-footer {
-    display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    margin-top: 8px; padding-top: 6px; border-top: 1px solid #26334a; font-size: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px;
+    padding-top: 6px; border-top: 1px solid #26334a; font-size: 9px;
+  }
+  .mini-btn {
+    background: #20304a; color: #d6e4ff; border: 1px solid #4a6084; border-radius: 5px;
+    padding: 4px 7px; font-size: 8.5px; font-weight: 700; cursor: pointer;
   }
 
-  /* Generic sub-modal content */
-  .generic-modal-body { flex: 1; overflow-y: auto; padding: 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-  .g-card {
-    background: rgba(15,22,36,0.92); border: 1px solid #374b6b; border-radius: 10px; padding: 10px;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  /* Generic Modal cards */
+  .generic-body {
+    flex: 1; overflow-y: auto; padding: 10px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px;
   }
-  .g-card h4 { margin: 0; font-size: 13px; color: #ffd966; }
-  .g-card p { margin: 0; font-size: 10px; color: #a8bcd8; }
+  .g-card {
+    background: rgba(15,22,36,0.92); border: 1px solid #374b6b; border-radius: 8px;
+    padding: 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 5px;
+  }
+  .g-card h4 { margin: 0; font-size: 11.5px; color: #ffd966; }
+  .g-card p { margin: 0; font-size: 9.5px; color: #a8bcd8; }
   .g-card .btn {
     background: linear-gradient(135deg, #2b6cb0, #1a3d6b); color: #fff; border: 1px solid #6aa5e8;
-    border-radius: 6px; padding: 6px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    border-radius: 5px; padding: 5px 7px; font-size: 9.5px; font-weight: 700; cursor: pointer;
   }
-  .g-card .btn.gold { background: linear-gradient(135deg, #c88a1e, #7a5109); border-color: #ffd966; color: #fff; }
+  .g-card .btn.gold { background: linear-gradient(135deg, #c88a1e, #7a5109); border-color: #ffd966; }
 
   .toast {
-    position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 86px; left: 50%; transform: translateX(-50%);
     background: rgba(12,18,32,0.96); border: 1px solid #ffd966; color: #fff;
-    padding: 7px 16px; border-radius: 18px; font-size: 11px; font-weight: 700;
-    z-index: 100; opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    padding: 5px 12px; border-radius: 14px; font-size: 10px; font-weight: 700;
+    z-index: 100; opacity: 0; transition: opacity 0.2s; pointer-events: none; max-width: 90%; text-align: center;
   }
   .toast.show { opacity: 1; }
 
   .dmg-float {
-    position: fixed; font-weight: 900; font-size: 14px; color: #ff5e5e;
+    position: fixed; font-weight: 900; font-size: 12px; color: #ff5e5e;
     text-shadow: 0 2px 4px #000; pointer-events: none; z-index: 25;
-    animation: floatUp 0.8s ease-out forwards;
+    animation: floatUp 0.75s ease-out forwards;
   }
-  @keyframes floatUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-42px); } }
-
-  @media (max-width: 820px) {
-    .chat-panel { width: 195px; }
-    .quest-panel { display: none; }
-    .top-right-menu { right: 6px; top: 132px; }
-    .minimap-wrap { width: 86px; height: 86px; }
-    .slot { width: 30px; height: 30px; font-size: 14px; }
-    .slot.small { width: 26px; height: 26px; font-size: 12px; }
-    .bag-grid { grid-template-columns: repeat(5, 1fr); }
-  }
+  @keyframes floatUp { 0% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-36px); } }
 </style>
 </head>
 <body>
 
-<div id="canvas-container"></div>
+<canvas id="world-canvas"></canvas>
 
-<!-- TOP LEFT -->
-<div class="top-left-plate">
-  <div class="logo-banner" id="btn-enter-zone" title="Кликните, чтобы перейти в мир / Столицу">
-    <b>WARLANDS</b>
-    <span id="mode-banner">SHOP · СТОЛИЦА</span>
-  </div>
-  <div class="hero-plate">
-    <div class="avatar-wrap" id="hud-avatar">🧙‍♀️<span class="avatar-lvl" id="hud-lvl">66</span></div>
-    <div class="hp-mp-bars">
-      <div class="hero-meta"><span id="hud-name">ZEBEST</span><span>VIP 2</span></div>
-      <div class="bar-line red"><span id="hud-hp-txt">8238 / 8238</span></div>
-      <div class="bar-line blue"><span id="hud-mp-txt">4032 / 4032</span></div>
+<!-- TOP HUD -->
+<div id="hud-top">
+  <div class="hud-row-1">
+    <div class="logo-box" id="btn-mode-toggle" title="Столица / Лес">
+      <b>WARLANDS</b>
+      <span id="mode-lbl">СТОЛИЦА</span>
+    </div>
+    <div class="hero-plate" id="btn-open-hero-plate">
+      <div class="avatar-box">🧙‍♀️<span class="avatar-lvl" id="hud-lvl">1</span></div>
+      <div class="bars-wrap">
+        <div class="hero-meta"><span class="nm" id="hud-name">ZEBEST</span><span>VIP 0</span></div>
+        <div class="bar-bg"><div class="bar-fill hp" id="hp-fill" style="width:100%"></div><div class="bar-txt" id="hp-txt">120 / 120</div></div>
+        <div class="bar-bg"><div class="bar-fill mp" id="mp-fill" style="width:100%"></div><div class="bar-txt" id="mp-txt">60 / 60</div></div>
+      </div>
+    </div>
+    <div class="currencies">
+      <div class="cur-pill">🪙 <span id="cur-gold">500</span> <span class="plus">+</span></div>
+      <div class="cur-pill">💎 <span id="cur-diamonds">10</span> <span class="plus">+</span></div>
+      <div class="power-pill">⚔️ <span id="cur-power">120</span></div>
     </div>
   </div>
-  <div class="buffs-row">
-    <div class="buff-ic">🔮</div>
-    <div class="buff-ic">⚡</div>
-    <div class="buff-ic">🛡️</div>
-    <div class="buff-ic">🔥</div>
-    <div class="buff-ic">💚</div>
-    <div class="buff-ic">⚔️</div>
-    <div class="buff-ic">🌟</div>
-    <div class="buff-ic more">+2</div>
+
+  <div class="hud-row-2">
+    <button class="menu-ic-btn" id="btn-hero"><div class="circle">🧙</div>Герой</button>
+    <button class="menu-ic-btn blue" id="btn-pet"><div class="circle">🦅</div>Питомец</button>
+    <button class="menu-ic-btn" id="btn-mount"><div class="circle">🐎</div>Маунт</button>
+    <button class="menu-ic-btn" id="btn-skills"><div class="circle">📜</div>Навыки</button>
+    <button class="menu-ic-btn" id="btn-shop"><div class="circle">🪙</div>Магазин</button>
+    <button class="menu-ic-btn green" id="btn-events"><div class="circle">🎁</div>События</button>
+    <button class="menu-ic-btn blue" id="btn-menu"><div class="circle">⋯</div>Меню</button>
+    <div class="season-pill">💎 0<br>Сезон 1</div>
   </div>
 </div>
 
-<!-- TOP CENTER -->
-<div class="top-currencies">
-  <div class="cur-pill">🪙 <span id="cur-gold">60M</span> <span class="plus">+</span></div>
-  <div class="cur-pill">💎 <span id="cur-diamonds">10</span> <span class="plus">+</span></div>
-  <div class="power-pill">⚔️ <span id="cur-power">3 013 856</span></div>
+<!-- MINIMAP -->
+<div class="minimap-wrap"><canvas id="minimap-canvas" width="68" height="68"></canvas></div>
+<div class="minimap-lbl" id="minimap-lbl">Столица</div>
+
+<!-- LEFT CONTROLS & QUESTS -->
+<div class="side-btns">
+  <button class="side-btn" id="btn-wild" title="Столица / Открытый мир">🌲</button>
+  <button class="side-btn" id="btn-potion" title="Зелье">🧪</button>
+  <button class="side-btn" id="btn-quests" title="Задания">📜</button>
 </div>
 
-<!-- TOP RIGHT -->
-<div class="top-right-menu">
-  <div class="icon-bar">
-    <button class="top-ic-btn" id="btn-hero"><div class="circle">🧙</div>Герой</button>
-    <button class="top-ic-btn blue" id="btn-pet"><div class="circle">🦅</div>Питомец</button>
-    <button class="top-ic-btn gold" id="btn-mount"><div class="circle">🐎</div>Маунт</button>
-    <button class="top-ic-btn" id="btn-skills"><div class="circle">📜</div>Навыки</button>
-    <button class="top-ic-btn gold" id="btn-shop"><div class="circle">🪙</div>Магазин</button>
-    <button class="top-ic-btn green" id="btn-events"><div class="circle">🎁</div>События</button>
-    <button class="top-ic-btn blue" id="btn-menu"><div class="circle">⋯</div>Меню</button>
+<div class="quest-box">
+  <div class="quest-head">
+    <div class="quest-tab active">Текущие (<span id="q-active-cnt">2</span>)</div>
+    <div class="quest-tab">Доступные (2)</div>
   </div>
-  <div class="season-badges">
-    <span>💎 20 000</span>
-    <span>🏆 Сезон 1</span>
+  <div class="q-row" data-q="prohor">
+    <span id="q-prohor-txt">! Поговорить: Прохор</span><span class="loc">📍 Лес</span>
   </div>
-</div>
-
-<div class="minimap-wrap"><canvas id="minimap-canvas" width="114" height="114"></canvas></div>
-<div class="minimap-label" id="minimap-label">Столица</div>
-
-<!-- LEFT SIDE -->
-<div class="side-mini-icons">
-  <button class="side-mini-btn" id="btn-switch-mode" title="Столица / Открытый мир">🌲</button>
-  <button class="side-mini-btn" id="btn-heal-quick" title="Быстрое лечение">🧪</button>
-  <button class="side-mini-btn" id="btn-quest-click" title="Задания">📜</button>
-</div>
-
-<div class="quest-panel">
-  <div class="quest-tabs">
-    <div class="quest-tab active">Текущие <span id="q-count">2</span></div>
-    <div class="quest-tab">Доступные <span>2</span></div>
-  </div>
-  <div class="quest-item" data-quest="prohor">
-    <span>! Поговорить: Прохор</span><span class="quest-loc">📍 Лес</span>
-  </div>
-  <div class="quest-item" data-quest="ratibor">
-    <span>! Поговорить: Ратибор</span><span class="quest-loc">📍 Лес</span>
+  <div class="q-row" data-q="ratibor">
+    <span id="q-ratibor-txt">! Поговорить: Ратибор</span><span class="loc">📍 Лес</span>
   </div>
 </div>
 
-<!-- BOTTOM LEFT CHAT -->
-<div class="chat-panel">
+<!-- BOTTOM CHAT -->
+<div class="chat-box">
   <div class="chat-tabs">
-    <span class="active">Общ</span><span>Мир</span><span>ГИ</span><span>ЛС</span><span>Поиск</span><span>Сист</span>
+    <span class="active">Общ</span><span>Мир</span><span>ГИ</span><span>ЛС</span><span>Сист</span>
   </div>
   <div class="chat-body" id="chat-body">
-    <div class="chat-loot">
-      <b>PanikaNAsele</b> Книга бафа «Арканная мощь» · Трофейный сундук
-      <div class="reward-line"><span>Игроки получили за сутки: $191</span><button class="loot-btn">Лента наград ›</button></div>
+    <div class="loot-item">
+      <b>PanikaNAsele</b> Книга бафа «Арканная мощь»
+      <div class="rew"><span>Сутки: $191</span><button class="lbtn">Награды ›</button></div>
     </div>
-    <div class="chat-loot">
-      <b>15:34 padla</b> Ключ святилища · Сундук «Ледяная застава»
-      <div class="reward-line"><span>Игроки получили за сутки: $192</span><button class="loot-btn">Лента наград ›</button></div>
+    <div class="loot-item">
+      <b>padla</b> Сундук «Ледяная застава»
+      <div class="rew"><span>Сутки: $192</span><button class="lbtn">Награды ›</button></div>
     </div>
-    <div>15:45 <b>TTT:</b> Спасибо</div>
-    <div>15:48 <b>Mr Punisher:</b> 60 +1</div>
-    <div>15:53 ♦ Добро пожаловать. Поручения дня — у Распорядителя в меню «Поручения».</div>
+    <div>♦ Добро пожаловать! Старт с 1 уровня.</div>
   </div>
-  <div class="chat-input-bar">
-    <input id="chat-input" placeholder="Enter — написать в общий чат">
-    <button class="chat-send" id="chat-send">➤</button>
+  <div class="chat-input-row">
+    <input id="chat-input" placeholder="Написать в чат...">
+    <button id="chat-send">➤</button>
   </div>
 </div>
 
-<!-- BOTTOM CENTER: SKILL BARS -->
+<!-- SKILL BARS -->
 <div class="skill-dock">
   <div class="skill-row" id="skill-row-1"></div>
   <div class="skill-row" id="skill-row-2"></div>
-  <div class="skill-row" id="skill-row-3"></div>
 </div>
 
-<!-- BOTTOM RIGHT CONTROLS -->
-<div class="bottom-right-controls">
-  <button class="afk-btn" id="btn-afk" title="Авто-бой (AFK)">🎯</button>
-  <button class="attack-btn" id="btn-attack">
-    <span class="swords">⚔️</span>
-    <span>Пробел</span>
-  </button>
+<!-- RIGHT CONTROLS -->
+<div class="right-controls">
+  <button class="afk-btn" id="btn-afk" title="Авто-бой">🎯</button>
+  <button class="attack-btn" id="btn-attack"><span class="sw">⚔️</span><span>Пробел</span></button>
 </div>
 
 <!-- ================= MODAL: HERO & BAG ================= -->
@@ -556,162 +475,184 @@
   <div class="war-modal">
     <div class="modal-header">
       <span class="modal-title">ГЕРОЙ И СУМКА</span>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <span class="cur-pill">🪙 <span id="m-gold">60M</span></span>
+      <div style="display:flex; gap:5px; align-items:center;">
+        <span class="cur-pill">🪙 <span id="m-gold">500</span></span>
         <span class="cur-pill">💎 <span id="m-diamonds">10</span></span>
         <button class="modal-close" onclick="closeModals()">✕</button>
       </div>
     </div>
-    <div class="hero-modal-body">
-      <!-- Left menu -->
-      <div class="hero-sidebar">
-        <button class="hero-side-btn active" data-hero-tab="Герой"><span class="ic">🛡️</span>Герой</button>
-        <button class="hero-side-btn" data-hero-tab="Мастерская"><span class="ic">⚒️</span>Мастерская</button>
-        <button class="hero-side-btn" data-hero-tab="Навыки"><span class="ic">📜</span>Навыки</button>
-        <button class="hero-side-btn" data-hero-tab="Реликвии"><span class="ic">🔮</span>Реликвии</button>
-        <button class="hero-side-btn" data-hero-tab="Коллекция"><span class="ic">📖</span>Коллекция</button>
-        <button class="hero-side-btn" data-hero-tab="Ранг"><span class="ic">🏅</span>Ранг</button>
-      </div>
+    <div class="hero-modal-tabs">
+      <button class="hm-tab active" data-hm="hero">🛡️ Герой (3D)</button>
+      <button class="hm-tab" data-hm="bag">🎒 Сумка</button>
+      <button class="hm-tab" data-hm="craft">⚒️ Мастерская</button>
+      <button class="hm-tab" data-hm="skills">📜 Навыки</button>
+      <button class="hm-tab" data-hm="relics">🔮 Реликвии</button>
+      <button class="hm-tab" data-hm="rank">🏅 Ранг</button>
+    </div>
+    <div class="hero-modal-content">
 
-      <!-- Center hero view -->
-      <div class="hero-center-pane">
-        <div class="hero-top-row">
-          <div>
-            <div class="hero-name-title" id="hero-modal-name">ZEBEST</div>
-            <div class="hero-sub-title" id="hero-modal-class">Маг · 66 ур.</div>
-          </div>
-          <div style="display:flex; gap:4px;">
-            <button class="mini-pill-btn">Титулы</button>
-            <button class="mini-pill-btn">Рейтинг</button>
-            <button class="mini-pill-btn">Облики</button>
-          </div>
-        </div>
-        <div class="virtue-bar">Добродетель 66 ур. · еще +1% ко всем добродетелям · Бодрость 0 / 13 000</div>
+      <!-- TAB: HERO 3D -->
+      <div id="hm-pane-hero">
+        <div class="hero-layout">
+          <!-- Left: 3D preview + 6 equip slots -->
+          <div class="hero-panel">
+            <div class="hero-top-line">
+              <div>
+                <div class="hero-name" id="hero-name-lbl">ZEBEST</div>
+                <div class="hero-sub" id="hero-sub-lbl">Маг · 1 ур.</div>
+              </div>
+              <div style="display:flex; gap:3px;">
+                <span class="mini-btn">Титулы</span>
+                <span class="mini-btn">Облики</span>
+              </div>
+            </div>
+            <div class="virtue-strip" id="virtue-strip">Добродетель 1 ур. · +1% ко всем добродетелям · Бодрость 0 / 13 000</div>
 
-        <div class="equip-stage">
-          <canvas id="hero-preview-canvas" width="170" height="230"></canvas>
+            <div class="preview-stage">
+              <canvas id="hero3d-canvas" width="220" height="230"></canvas>
+              <div class="preview-hint">↔ Вращайте 3D-героя пальцем / мышью</div>
+            </div>
 
-          <!-- 6 Equipment slots -->
-          <div class="equip-slot-box" style="left:4px; top:14px;" data-slot="weapon">
-            <div class="eq-ic">🪄<span class="eq-plus" id="eq-plus-weapon">+5</span></div>
-            <div class="eq-lbl">Оружие</div>
-            <div class="gems-row"><i style="background:#ff4d6d"></i><i style="background:#ff4d6d"></i><i style="background:#ff4d6d"></i></div>
+            <div class="equip-grid-6" id="equip-slots-grid"></div>
           </div>
-          <div class="equip-slot-box" style="right:4px; top:14px;" data-slot="helmet">
-            <div class="eq-ic">👑<span class="eq-plus" id="eq-plus-helmet">+5</span></div>
-            <div class="eq-lbl">Шлем</div>
-            <div class="gems-row"><i style="background:#00d2ff"></i><i style="background:#00d2ff"></i><i style="background:#00d2ff"></i></div>
-          </div>
-          <div class="equip-slot-box" style="left:4px; top:105px;" data-slot="armor">
-            <div class="eq-ic">🥋<span class="eq-plus" id="eq-plus-armor">+5</span></div>
-            <div class="eq-lbl">Доспех</div>
-            <div class="gems-row"><i style="background:#00d2ff"></i><i style="background:#00d2ff"></i><i style="background:#00d2ff"></i></div>
-          </div>
-          <div class="equip-slot-box" style="right:4px; top:105px;" data-slot="gloves">
-            <div class="eq-ic">🧤<span class="eq-plus" id="eq-plus-gloves">+5</span></div>
-            <div class="eq-lbl">Перчатки</div>
-            <div class="gems-row"><i style="background:#ff4d6d"></i><i style="background:#ff4d6d"></i><i style="background:#ff4d6d"></i></div>
-          </div>
-          <div class="equip-slot-box" style="left:4px; bottom:12px;" data-slot="pants">
-            <div class="eq-ic">👖<span class="eq-plus" id="eq-plus-pants">+5</span></div>
-            <div class="eq-lbl">Поножи</div>
-            <div class="gems-row"><i style="background:#00d2ff"></i><i style="background:#00d2ff"></i><i style="background:#00d2ff"></i></div>
-          </div>
-          <div class="equip-slot-box" style="right:4px; bottom:12px;" data-slot="boots">
-            <div class="eq-ic">👢<span class="eq-plus" id="eq-plus-boots">+5</span></div>
-            <div class="eq-lbl">Обувь</div>
-            <div class="gems-row"><i style="background:#00d2ff"></i><i style="background:#00d2ff"></i><i style="background:#00d2ff"></i></div>
-          </div>
-        </div>
 
-        <div class="stats-grid-box">
-          <div class="stat-cell"><span>Боевая мощь</span><b id="st-power">161 313</b></div>
-          <div class="stat-cell"><span>РуР-сила</span><b id="st-rur">154 тыс.</b></div>
-          <div class="stat-cell"><span>Здоровье</span><b id="st-hp">6 236</b></div>
-          <div class="stat-cell"><span>Мана</span><b id="st-mp">4 032</b></div>
-          <div class="stat-cell"><span>Атака</span><b id="st-atk">3 154</b></div>
-          <div class="stat-cell"><span>Защита</span><b id="st-def">2 408</b></div>
-        </div>
+          <!-- Right: Stats + sub-tabs -->
+          <div class="hero-panel">
+            <div class="stats-box">
+              <div class="stat-row"><span>Боевая мощь</span><b id="st-power">120</b></div>
+              <div class="stat-row"><span>РуР-сила</span><b id="st-rur">100</b></div>
+              <div class="stat-row"><span>Здоровье</span><b id="st-hp">120</b></div>
+              <div class="stat-row"><span>Мана</span><b id="st-mp">60</b></div>
+              <div class="stat-row"><span>Атака</span><b id="st-atk">18</b></div>
+              <div class="stat-row"><span>Защита</span><b id="st-def">8</b></div>
+              <div class="stat-row"><span>Опыт</span><b id="st-xp">0 / 100</b></div>
+              <div class="stat-row"><span>Убито врагов</span><b id="st-kills">0</b></div>
+            </div>
 
-        <div class="hero-bottom-tabs">
-          <button class="active">Броня</button>
-          <button>Украшения</button>
-          <button>Плащи и пояс</button>
-          <button>Узоры</button>
+            <div style="font-size:9.5px; color:#ffd966; margin-bottom:4px; font-weight:700;">Слоты заточки (кликните слот слева или ниже):</div>
+            <div class="sub-btn-row" style="margin-bottom:6px;">
+              <button class="active">Броня</button>
+              <button>Украшения</button>
+              <button>Плащи</button>
+              <button>Узоры</button>
+            </div>
+
+            <div class="g-card" style="margin-bottom:6px;">
+              <h4>💡 Как прокачивать 3D-героя</h4>
+              <p>Нажимайте на 6 слотов экипировки слева: <b>Оружие, Шлем, Доспех, Перчатки, Поножи, Обувь</b>. Каждая заточка (+1…+10) усиливает свечение посоха, корону, наплечники и характеристики.</p>
+            </div>
+            <button class="btn gold" style="width:100%;" id="btn-upgrade-all">⚡ Улучшить всё (+1 ко всем слотам за 150 🪙)</button>
+          </div>
         </div>
       </div>
 
-      <!-- Right Bag -->
-      <div class="bag-pane">
-        <div class="bag-tabs">
-          <button class="bag-tab active" data-bag-tab="Все">Все</button>
-          <button class="bag-tab" data-bag-tab="Снаряжение">Снаряжение</button>
-          <button class="bag-tab" data-bag-tab="Расходники">Расходники</button>
-          <button class="bag-tab" data-bag-tab="Материалы">Материалы</button>
+      <!-- TAB: BAG -->
+      <div id="hm-pane-bag" style="display:none;">
+        <div class="bag-filters">
+          <button class="bag-filter active" data-bf="Все">Все</button>
+          <button class="bag-filter" data-bf="Снаряжение">Снаряжение</button>
+          <button class="bag-filter" data-bf="Расходники">Расходники</button>
+          <button class="bag-filter" data-bf="Материалы">Материалы</button>
         </div>
         <div class="bag-grid" id="bag-grid"></div>
         <div class="bag-footer">
-          <span>Ячейки: <b id="bag-cells">121</b> / 150</span>
-          <button class="mini-pill-btn" id="btn-sell-bag">Продать несколько</button>
-          <button class="mini-pill-btn" id="btn-burn-bag">Сжечь</button>
-          <button class="mini-pill-btn" id="btn-add-cells">+20 ячеек · 50</button>
+          <span>Ячейки: <b id="bag-cells">14</b> / <span id="bag-max">150</span></span>
+          <button class="mini-btn" id="btn-sell-bag">Продать несколько</button>
+          <button class="mini-btn" id="btn-burn-bag">Сжечь</button>
+          <button class="mini-btn" id="btn-add-cells">+20 ячеек · 50 💎</button>
         </div>
       </div>
+
+      <!-- TAB: CRAFT / WORKSHOP -->
+      <div id="hm-pane-craft" style="display:none;">
+        <div class="generic-body" style="padding:0;" id="workshop-body"></div>
+      </div>
+
+      <!-- TAB: SKILLS -->
+      <div id="hm-pane-skills" style="display:none;">
+        <div class="generic-body" style="padding:0;" id="modal-skills-body"></div>
+      </div>
+
+      <!-- TAB: RELICS -->
+      <div id="hm-pane-relics" style="display:none;">
+        <div class="generic-body" style="padding:0;" id="relics-body"></div>
+      </div>
+
+      <!-- TAB: RANK -->
+      <div id="hm-pane-rank" style="display:none;">
+        <div class="generic-body" style="padding:0;" id="rank-body"></div>
+      </div>
+
     </div>
   </div>
 </div>
 
-<!-- ================= GENERIC MODAL (PET, MOUNT, SKILLS, SHOP, EVENTS, MENU) ================= -->
+<!-- ================= GENERIC MODAL ================= -->
 <div class="modal-overlay" id="modal-generic">
   <div class="war-modal">
     <div class="modal-header">
       <span class="modal-title" id="generic-title">МЕНЮ</span>
       <button class="modal-close" onclick="closeModals()">✕</button>
     </div>
-    <div class="generic-modal-body" id="generic-body"></div>
+    <div class="generic-body" id="generic-body"></div>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
 
 <script>
+// ================== TELEGRAM INIT ==================
 const tg = window.Telegram.WebApp;
-try { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) {}
+try {
+  tg.ready(); tg.expand();
+  if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+} catch (e) {}
 
 const tgUser = tg.initDataUnsafe?.user;
 const PLAYER_NAME = (tgUser?.first_name ? tgUser.first_name.toUpperCase() : 'ZEBEST');
+const SAVE_KEY = 'warlands_v16_lvl1';
 
-// ================== GAME STATE ==================
-const SAVE_KEY = 'warlands_clone_v15';
+// ================== START LEVEL 1 STATE ==================
+function createLevel1State() {
+  return {
+    mode: 'hub', // 'hub' | 'wild'
+    name: PLAYER_NAME,
+    level: 1,
+    xp: 0,
+    xpNext: 100,
+    hp: 120, maxHp: 120,
+    mp: 60, maxMp: 60,
+    gold: 500,
+    diamonds: 10,
+    power: 120,
+    rurPower: 100,
+    atk: 18,
+    def: 8,
+    kills: 0,
+    zoneLevel: 1, // 1..100
+    autoBattle: false,
+    pet: 'Малый дракон (Ур.1)',
+    mount: 'Пеший (Ур.1)',
+    refine: { weapon: 0, helmet: 0, armor: 0, gloves: 0, pants: 0, boots: 0 },
+    potions: 5,
+    manaPotions: 3,
+    bagCells: 14,
+    maxBagCells: 150,
+    bagItems: [
+      { id:'p1', name:'Зелье лечения', ic:'🧪', cnt:5, cat:'Расходники' },
+      { id:'p2', name:'Зелье маны', ic:'💧', cnt:3, cat:'Расходники' },
+      { id:'m1', name:'Железная руда', ic:'⛏️', cnt:4, cat:'Материалы' },
+      { id:'m2', name:'Древесина', ic:'🪵', cnt:6, cat:'Материалы' },
+      { id:'s1', name:'Ученический посох', ic:'🪄', cat:'Снаряжение', plus:1 },
+      { id:'s2', name:'Тканевый капюшон', ic:'🧢', cat:'Снаряжение' },
+    ],
+    skillCd: [0,0,0,0,0,0,0,0],
+    questProhor: false,
+    questRatibor: false,
+  };
+}
 
-let state = {
-  mode: 'hub', // 'hub' | 'wild'
-  name: PLAYER_NAME,
-  level: 66,
-  hp: 8238, maxHp: 8238,
-  mp: 4032, maxMp: 4032,
-  gold: 60000000,
-  diamonds: 10,
-  power: 3013856,
-  combatPower: 161313,
-  rurPower: 154000,
-  atk: 3154,
-  def: 2408,
-  virtue: 66,
-  vigor: 0,
-  bagCells: 121,
-  maxBagCells: 150,
-  autoBattle: false,
-  pet: 'Малый дракон',
-  mount: 'Боевой конь',
-  refine: { weapon: 5, helmet: 5, armor: 5, gloves: 5, pants: 5, boots: 5 },
-  kills: 0,
-  questProhor: false,
-  questRatibor: false,
-  skillsCd: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  potions: 99,
-  manaPotions: 99,
-};
+let state = createLevel1State();
 
 function saveState() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -722,14 +663,13 @@ function saveState() {
 function loadState() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) state = Object.assign(state, JSON.parse(raw));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      state = Object.assign(createLevel1State(), parsed);
+      if (!state.refine) state.refine = { weapon:0, helmet:0, armor:0, gloves:0, pants:0, boots:0 };
+      if (!Array.isArray(state.bagItems)) state.bagItems = createLevel1State().bagItems;
+    }
   } catch (e) {}
-}
-
-function fmtNum(n) {
-  if (n >= 1e6) return (n / 1e6).toFixed(0) + 'M';
-  if (n >= 1e3) return Math.floor(n).toLocaleString('ru-RU');
-  return String(Math.floor(n));
 }
 
 function toast(msg) {
@@ -737,861 +677,673 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(window._toastT);
-  window._toastT = setTimeout(() => el.classList.remove('show'), 2200);
+  window._toastT = setTimeout(() => el.classList.remove('show'), 2000);
 }
 
-// ================== THREE.JS SCENE ==================
-let scene, camera, renderer, clock;
-let hubGroup, wildGroup, playerGroup, petGroup, npcGuard, npcSteward;
-let wildMobs = []; // { group, hp, maxHp, hpBarEl, nameEl, alive, respawnAt, pos }
-let attackAnim = 0;
-let currentTargetMob = null;
+// ================== 3D SOFTWARE RENDERER (CANVAS 2D) ==================
+// Works 100% inside Telegram WebView, zero external dependencies.
 
-function makePlazaFloorTexture() {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 512;
-  const ctx = c.getContext('2d');
-
-  // Stone base
-  ctx.fillStyle = '#3a4448';
-  ctx.fillRect(0, 0, 512, 512);
-
-  // Concentric stone rings
-  for (let r = 250; r > 40; r -= 36) {
-    ctx.beginPath();
-    ctx.arc(256, 256, r, 0, Math.PI * 2);
-    ctx.strokeStyle = '#232b2f';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-  }
-
-  // Golden central ring & eagle/crest emblem
-  ctx.beginPath();
-  ctx.arc(256, 256, 175, 0, Math.PI * 2);
-  ctx.fillStyle = '#8c7844';
-  ctx.fill();
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = '#d4b259';
-  ctx.stroke();
-
-  // Eagle wings shape
-  ctx.fillStyle = '#c9a64c';
-  ctx.beginPath();
-  ctx.moveTo(256, 140);
-  ctx.lineTo(380, 210);
-  ctx.lineTo(330, 265);
-  ctx.lineTo(256, 230);
-  ctx.lineTo(182, 265);
-  ctx.lineTo(132, 210);
-  ctx.closePath();
-  ctx.fill();
-
-  // Cyan rune arcs around outer stone
-  for (let i = 0; i < 4; i++) {
-    const ang = i * Math.PI / 2 + Math.PI / 4;
-    const x = 256 + Math.cos(ang) * 235;
-    const y = 256 + Math.sin(ang) * 235;
-    ctx.fillStyle = '#22e0ff';
-    ctx.shadowColor = '#22e0ff';
-    ctx.shadowBlur = 16;
-    ctx.fillRect(x - 22, y - 14, 44, 28);
-  }
-  ctx.shadowBlur = 0;
-
-  // Cyan diamond nodes at N/E/S/W
-  for (let i = 0; i < 4; i++) {
-    const ang = i * Math.PI / 2;
-    const x = 256 + Math.cos(ang) * 185;
-    const y = 256 + Math.sin(ang) * 185;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#36f0ff';
-    ctx.shadowColor = '#00e5ff';
-    ctx.shadowBlur = 18;
-    ctx.fillRect(-16, -16, 32, 32);
-    ctx.restore();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.needsUpdate = true;
-  return tex;
+function hexToRgb(hex) {
+  const n = parseInt(hex.replace('#',''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function shadeColor(hex, factor) {
+  const [r,g,b] = hexToRgb(hex);
+  const nr = Math.max(0, Math.min(255, Math.floor(r * factor)));
+  const ng = Math.max(0, Math.min(255, Math.floor(g * factor)));
+  const nb = Math.max(0, Math.min(255, Math.floor(b * factor)));
+  return `rgb(${nr},${ng},${nb})`;
 }
 
-function makeHumanoid3D(robeColor, accentColor, isFemaleMage) {
-  const g = new THREE.Group();
-  const robeMat = new THREE.MeshStandardMaterial({ color: robeColor, roughness: 0.5, metalness: 0.25 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.3, metalness: 0.85, emissive: accentColor, emissiveIntensity: 0.2 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.6 });
-
-  // Lower robe / legs
-  const lowerRobe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 1.15, 10), robeMat);
-  lowerRobe.position.y = 0.58;
-  lowerRobe.castShadow = true;
-  g.add(lowerRobe);
-
-  // Torso
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.62, 10), robeMat);
-  torso.position.y = 1.42;
-  torso.castShadow = true;
-  g.add(torso);
-
-  // Gold trim / shoulders
-  const shL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), goldMat);
-  shL.position.set(-0.32, 1.66, 0);
-  const shR = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), goldMat);
-  shR.position.set(0.32, 1.66, 0);
-  g.add(shL, shR);
-
-  // Head
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), skinMat);
-  head.position.y = 1.92;
-  g.add(head);
-
-  // Hair / hood
-  const hairMat = new THREE.MeshStandardMaterial({ color: isFemaleMage ? 0xe8dcc8 : 0x3a2818, roughness: 0.7 });
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.205, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
-  hair.position.y = 1.96;
-  g.add(hair);
-
-  // Crown / circlet
-  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 6, 14), goldMat);
-  crown.rotation.x = Math.PI / 2;
-  crown.position.y = 2.08;
-  g.add(crown);
-
-  // Staff / weapon in right hand
-  const armPivot = new THREE.Group();
-  armPivot.position.set(0.36, 1.56, 0.05);
-  g.add(armPivot);
-
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.52, 8), robeMat);
-  arm.position.y = -0.25;
-  armPivot.add(arm);
-
-  const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 6), goldMat);
-  staff.position.set(0.08, -0.25, 0.15);
-  staff.rotation.x = 0.15;
-  armPivot.add(staff);
-
-  const orb = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.16, 0),
-    new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00b8ff, emissiveIntensity: 1.4 })
-  );
-  orb.position.set(0.08, 0.68, 0.28);
-  armPivot.add(orb);
-
-  g.userData = { armPivot, staff, orb };
-  return g;
-}
-
-function makeMob3D() {
-  const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x4a6070, roughness: 0.6, metalness: 0.4 });
-  const rustMat = new THREE.MeshStandardMaterial({ color: 0x6b4c35, roughness: 0.8 });
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.35), bodyMat);
-  torso.position.y = 1.05;
-  g.add(torso);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), rustMat);
-  head.position.y = 1.56;
-  g.add(head);
-
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.18), rustMat);
-  legL.position.set(-0.15, 0.35, 0);
-  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.18), rustMat);
-  legR.position.set(0.15, 0.35, 0);
-  g.add(legL, legR);
-
-  const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.16), bodyMat);
-  armL.position.set(-0.38, 1.05, 0);
-  const armR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.6, 0.16), bodyMat);
-  armR.position.set(0.38, 1.05, 0);
-  g.add(armL, armR);
-
-  return g;
-}
-
-function initThree() {
-  const container = document.getElementById('canvas-container');
-  scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x141c22);
-  scene.fog = new THREE.Fog(0x141c22, 18, 42);
-
-  camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
-  // Isometric-style War Lands camera
-  camera.position.set(0, 11.2, 11.8);
-  camera.lookAt(0, 0.8, 0.2);
-
-  renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = true;
-  container.appendChild(renderer.domElement);
-
-  // Lighting
-  scene.add(new THREE.AmbientLight(0xa8c4e0, 0.7));
-  const dir = new THREE.DirectionalLight(0xfff2d6, 1.0);
-  dir.position.set(8, 16, 10);
-  dir.castShadow = true;
-  scene.add(dir);
-  const cyanL = new THREE.PointLight(0x00e5ff, 1.8, 22);
-  cyanL.position.set(-4, 3, 4);
-  scene.add(cyanL);
-
-  // ===== HUB GROUP (Capital City Plaza) =====
-  hubGroup = new THREE.Group();
-  scene.add(hubGroup);
-
-  const plazaGeo = new THREE.CircleGeometry(8.6, 64);
-  const plazaMat = new THREE.MeshStandardMaterial({ map: makePlazaFloorTexture(), roughness: 0.75, metalness: 0.2 });
-  const plaza = new THREE.Mesh(plazaGeo, plazaMat);
-  plaza.rotation.x = -Math.PI / 2;
-  plaza.receiveShadow = true;
-  hubGroup.add(plaza);
-
-  // Glowing magic circle under player
-  const playerRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.85, 1.02, 32),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-  );
-  playerRing.rotation.x = -Math.PI / 2;
-  playerRing.position.y = 0.05;
-  hubGroup.add(playerRing);
-
-  // NPC: Стража (left-upper)
-  npcGuard = makeHumanoid3D(0x1f5c7a, 0x88c8e8, false);
-  npcGuard.position.set(-4.6, 0, -3.2);
-  npcGuard.scale.setScalar(0.95);
-  hubGroup.add(npcGuard);
-
-  const guardLabel = makeTextSprite('Стража', '#ffe599');
-  guardLabel.position.set(-4.6, 2.55, -3.2);
-  hubGroup.add(guardLabel);
-
-  // NPC: Распорядитель (golden winged)
-  npcSteward = makeHumanoid3D(0x9c6b1e, 0xffd966, false);
-  npcSteward.position.set(-2.8, 0, -3.6);
-  npcSteward.scale.setScalar(1.0);
-  hubGroup.add(npcSteward);
-
-  const stewardLabel = makeTextSprite('Распорядитель', '#ffd966');
-  stewardLabel.position.set(-2.8, 2.65, -3.6);
-  hubGroup.add(stewardLabel);
-
-  // Pillars & blue crystals around arena
-  for (let i = 0; i < 8; i++) {
-    const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    const r = 7.6;
-    const x = Math.cos(ang) * r;
-    const z = Math.sin(ang) * r;
-
-    const pillar = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.42, 2.6, 8),
-      new THREE.MeshStandardMaterial({ color: 0x5a666c, roughness: 0.8 })
-    );
-    pillar.position.set(x, 1.3, z);
-    hubGroup.add(pillar);
-
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.35, 0),
-      new THREE.MeshStandardMaterial({ color: 0x22e0ff, emissive: 0x00c8ff, emissiveIntensity: 1.4 })
-    );
-    crystal.position.set(x * 0.92, 0.55, z * 0.92);
-    hubGroup.add(crystal);
+class Canvas3D {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.faces = [];
   }
 
-  // ===== WILD GROUP (Ледяной предел - 34 ур.) =====
-  wildGroup = new THREE.Group();
-  wildGroup.visible = false;
-  scene.add(wildGroup);
-
-  const wildGround = new THREE.Mesh(
-    new THREE.PlaneGeometry(40, 40),
-    new THREE.MeshStandardMaterial({ color: 0x345e46, roughness: 0.95 })
-  );
-  wildGround.rotation.x = -Math.PI / 2;
-  wildGround.receiveShadow = true;
-  wildGroup.add(wildGround);
-
-  // Forest trees & rocks around edges
-  for (let i = 0; i < 26; i++) {
-    const ang = Math.random() * Math.PI * 2;
-    const rad = 6.5 + Math.random() * 8;
-    const tx = Math.cos(ang) * rad;
-    const tz = Math.sin(ang) * rad;
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.25, 0.35, 2.2, 6),
-      new THREE.MeshStandardMaterial({ color: 0x4a3420 })
-    );
-    trunk.position.set(tx, 1.1, tz);
-    wildGroup.add(trunk);
-    const leaf = new THREE.Mesh(
-      new THREE.ConeGeometry(1.4, 2.5, 6),
-      new THREE.MeshStandardMaterial({ color: 0x1e6b4a, roughness: 0.8 })
-    );
-    leaf.position.set(tx, 3.0, tz);
-    wildGroup.add(leaf);
+  clear(bgColor) {
+    this.faces = [];
+    if (bgColor) {
+      this.ctx.fillStyle = bgColor;
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    } else {
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
   }
 
-  // Spawn horde of "Мёртвый селянин 34"
-  const mobCoords = [
-    [-3.5, -2.5], [-1.8, -3.2], [0.2, -3.4], [2.1, -3.0], [3.8, -2.4],
-    [-4.2, -0.6], [-2.6, -1.2], [2.8, -1.0], [4.3, -0.4], [-1.2, -1.9],
-    [1.4, -1.8], [0.0, -2.1], [-3.0, 1.4], [3.2, 1.5]
+  // Add a 3D quad or polygon face (vertices: array of [x,y,z])
+  addFace(verts, color, emissive = false, stroke = null) {
+    // Compute normal for lighting
+    const v0 = verts[0], v1 = verts[1], v2 = verts[2];
+    const ax = v1[0]-v0[0], ay = v1[1]-v0[1], az = v1[2]-v0[2];
+    const bx = v2[0]-v0[0], by = v2[1]-v0[1], bz = v2[2]-v0[2];
+    const nx = ay*bz - az*by;
+    const ny = az*bx - ax*bz;
+    const nz = ax*by - ay*bx;
+    const len = Math.hypot(nx,ny,nz) || 1;
+    const lx = 0.45, ly = 0.82, lz = 0.35;
+    const dot = Math.max(0.35, (nx*lx + ny*ly + nz*lz) / len);
+    const factor = emissive ? 1.15 : (0.55 + dot * 0.65);
+    const shaded = emissive ? color : shadeColor(color, factor);
+    this.faces.push({ verts, color: shaded, stroke, emissive });
+  }
+
+  addBox(cx, cy, cz, w, h, d, color, rotY = 0, rotX = 0, emissive = false) {
+    const hw = w/2, hh = h/2, hd = d/2;
+    const raw = [
+      [-hw,-hh,-hd],[hw,-hh,-hd],[hw,hh,-hd],[-hw,hh,-hd],
+      [-hw,-hh,hd],[hw,-hh,hd],[hw,hh,hd],[-hw,hh,hd]
+    ];
+    const cyR = Math.cos(rotY), syR = Math.sin(rotY);
+    const cxR = Math.cos(rotX), sxR = Math.sin(rotX);
+    const pts = raw.map(([x,y,z]) => {
+      // rotX then rotY
+      let y1 = y*cxR - z*sxR;
+      let z1 = y*sxR + z*cxR;
+      let x2 = x*cyR + z1*syR;
+      let z2 = -x*syR + z1*cyR;
+      return [cx + x2, cy + y1, cz + z2];
+    });
+    const quads = [
+      [0,1,2,3], [4,5,6,7], [0,1,5,4], [2,3,7,6], [1,2,6,5], [0,3,7,4]
+    ];
+    for (const q of quads) {
+      this.addFace(q.map(i => pts[i]), color, emissive);
+    }
+  }
+
+  addPrism(cx, cy, cz, rBottom, rTop, h, sides, color, emissive = false, rotY = 0) {
+    const ptsB = [], ptsT = [];
+    const half = h / 2;
+    for (let i = 0; i < sides; i++) {
+      const ang = rotY + (i / sides) * Math.PI * 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      ptsB.push([cx + ca * rBottom, cy - half, cz + sa * rBottom]);
+      ptsT.push([cx + ca * rTop, cy + half, cz + sa * rTop]);
+    }
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      this.addFace([ptsB[i], ptsB[j], ptsT[j], ptsT[i]], color, emissive);
+    }
+    this.addFace(ptsT, color, emissive);
+  }
+
+  addOctahedron(cx, cy, cz, radius, color, emissive = true) {
+    const top = [cx, cy + radius, cz];
+    const bot = [cx, cy - radius, cz];
+    const ring = [];
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      ring.push([cx + Math.cos(a) * radius * 0.8, cy, cz + Math.sin(a) * radius * 0.8]);
+    }
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      this.addFace([top, ring[i], ring[j]], color, emissive);
+      this.addFace([bot, ring[j], ring[i]], color, emissive);
+    }
+  }
+
+  // Project & render all faces using camera
+  render(camPos, lookAt, fov = 420) {
+    const ctx = this.ctx;
+    const w = this.canvas.width, h = this.canvas.height;
+    const cx = w / 2, cy = h / 2;
+
+    // Camera basis
+    const dx = lookAt[0] - camPos[0], dy = lookAt[1] - camPos[1], dz = lookAt[2] - camPos[2];
+    const dist = Math.hypot(dx, dy, dz) || 1;
+    const fx = dx / dist, fy = dy / dist, fz = dz / dist;
+    // Right vector = cross(forward, up[0,1,0])
+    let rx = -fz, ry = 0, rz = fx;
+    const rlen = Math.hypot(rx, ry, rz) || 1;
+    rx /= rlen; rz /= rlen;
+    // Up vector = cross(right, forward)
+    const ux = ry * fz - rz * fy;
+    const uy = rz * fx - rx * fz;
+    const uz = rx * fy - ry * fx;
+
+    const projected = [];
+    for (const f of this.faces) {
+      const camPts = [];
+      let zSum = 0;
+      let visible = true;
+      for (const v of f.verts) {
+        const px = v[0] - camPos[0], py = v[1] - camPos[1], pz = v[2] - camPos[2];
+        // Transform to camera space
+        const xCam = px * rx + py * ry + pz * rz;
+        const yCam = px * ux + py * uy + pz * uz;
+        const zCam = px * fx + py * fy + pz * fz;
+        if (zCam < 0.4) { visible = false; break; }
+        zSum += zCam;
+        const scale = fov / zCam;
+        camPts.push([cx + xCam * scale, cy - yCam * scale]);
+      }
+      if (!visible) continue;
+      projected.push({ pts: camPts, avgZ: zSum / f.verts.length, color: f.color, stroke: f.stroke });
+    }
+
+    projected.sort((a, b) => b.avgZ - a.avgZ);
+    for (const p of projected) {
+      ctx.beginPath();
+      ctx.moveTo(p.pts[0][0], p.pts[0][1]);
+      for (let i = 1; i < p.pts.length; i++) ctx.lineTo(p.pts[i][0], p.pts[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = p.color;
+      ctx.fill();
+      if (p.stroke) {
+        ctx.strokeStyle = p.stroke;
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+// ================== BUILD 3D HERO MODEL ==================
+// Used both in 3D Hero Preview and in the World!
+function addHeroToEngine(eng, ox, oy, oz, rotY, scale, refine, time) {
+  const r = refine || { weapon:0, helmet:0, armor:0, gloves:0, pants:0, boots:0 };
+  const cr = Math.cos(rotY), sr = Math.sin(rotY);
+  const tx = (x, y, z) => [
+    ox + (x * cr + z * sr) * scale,
+    oy + y * scale,
+    oz + (-x * sr + z * cr) * scale
   ];
 
-  mobCoords.forEach((coords, idx) => {
-    const m = makeMob3D();
-    m.position.set(coords[0], 0, coords[1]);
-    wildGroup.add(m);
+  // Robe lower skirt (indigo/purple with gold edge as armor upgrades)
+  const robeCol = r.armor >= 5 ? '#4b3b8f' : (r.armor >= 2 ? '#3a2d73' : '#2c245c');
+  eng.addPrism(...tx(0, 0.42, 0), 0.42*scale, 0.27*scale, 0.84*scale, 8, robeCol, false, rotY);
 
-    // HTML healthbar/name element projected each frame
-    const tag = document.createElement('div');
-    tag.style.cssText = 'position:fixed; pointer-events:none; z-index:12; font-size:9px; font-weight:700; color:#ff9898; text-align:center; text-shadow:0 1px 2px #000; display:none;';
-    tag.innerHTML = `Мёртвый селянин 34<div style="width:54px; height:5px; background:#1a0808; border:1px solid #000; border-radius:2px; margin:1px auto 0;"><div class="mob-hp" style="width:100%; height:100%; background:#e02b2b;"></div></div>`;
-    document.body.appendChild(tag);
+  // Gold bottom trim
+  eng.addPrism(...tx(0, 0.08, 0), 0.45*scale, 0.43*scale, 0.12*scale, 8, '#d4af37', true, rotY);
 
-    wildMobs.push({
-      group: m,
-      hp: 12000 + idx * 350,
-      maxHp: 12000 + idx * 350,
-      alive: true,
-      respawnAt: 0,
-      tag,
-      baseX: coords[0],
-      baseZ: coords[1],
-      phase: Math.random() * 6,
-    });
-  });
+  // Torso
+  eng.addPrism(...tx(0, 1.12, 0), 0.25*scale, 0.29*scale, 0.56*scale, 8, robeCol, false, rotY);
 
-  // ===== PLAYER & PET =====
-  playerGroup = makeHumanoid3D(0x2c245c, 0xe6be5c, true);
-  playerGroup.position.set(0, 0, 0.2);
-  playerGroup.rotation.y = Math.PI * 0.12;
-  scene.add(playerGroup);
+  // Chest gold armor plate
+  eng.addBox(...tx(0, 1.16, 0.21*scale), 0.32*scale, 0.26*scale, 0.12*scale, '#e6be5c', rotY, 0, true);
 
-  // Glowing magic circle attached under player
-  const footGlow = new THREE.Mesh(
-    new THREE.RingGeometry(0.62, 0.78, 28),
-    new THREE.MeshBasicMaterial({ color: 0xfff0c8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
-  );
-  footGlow.rotation.x = -Math.PI / 2;
-  footGlow.position.y = 0.04;
-  playerGroup.add(footGlow);
+  // Shoulder pauldrons (grow with armor refine)
+  const pauldronR = (0.15 + Math.min(r.armor, 10) * 0.012) * scale;
+  eng.addOctahedron(...tx(-0.34*scale, 1.42*scale, 0), pauldronR, '#ffd966', true);
+  eng.addOctahedron(...tx(0.34*scale, 142*scale, 0), pauldronR, '#ffd966', true);
 
-  // Pet (flying dragon/bird)
-  petGroup = new THREE.Group();
-  const petBody = new THREE.Mesh(
-    new THREE.ConeGeometry(0.18, 0.65, 6),
-    new THREE.MeshStandardMaterial({ color: 0x7a35c9, emissive: 0x3a106b, emissiveIntensity: 0.7, roughness: 0.3 })
-  );
-  petBody.rotation.x = Math.PI / 2;
-  petGroup.add(petBody);
-  const wingMat = new THREE.MeshStandardMaterial({ color: 0x9c55e8, side: THREE.DoubleSide });
-  const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.28), wingMat);
-  wingL.position.set(-0.32, 0.12, 0);
-  wingL.rotation.z = 0.35;
-  const wingR = wingL.clone();
-  wingR.position.x = 0.32;
-  wingR.rotation.z = -0.35;
-  petGroup.add(wingL, wingR);
-  petGroup.position.set(-0.65, 2.75, 0.15);
-  petGroup.scale.setScalar(1.35);
-  scene.add(petGroup);
+  // Boots
+  eng.addBox(...tx(-0.16*scale, 0.06*scale, 0.05*scale), 0.16*scale, 0.16*scale, 0.26*scale, '#3a2f5c', rotY);
+  eng.addBox(...tx(0.16*scale, 0.06*scale, 0.05*scale), 0.16*scale, 0.16*scale, 0.26*scale, '#3a2f5c', rotY);
 
-  // Player nameplate
-  const nameTag = makeTextSprite(`[AVT] ${state.name}`, '#9cf0ff');
-  nameTag.position.set(0, 2.45, 0.2);
-  scene.add(nameTag);
-  window._playerNameTag = nameTag;
+  // Legs/ponoges
+  const pantsCol = r.pants >= 3 ? '#2b4c8c' : '#1e2640';
+  eng.addBox(...tx(-0.15*scale, 0.34*scale, 0), 0.16*scale, 0.46*scale, 0.18*scale, pantsCol, rotY);
+  eng.addBox(...tx(0.15*scale, 0.34*scale, 0), 0.16*scale, 0.46*scale, 0.18*scale, pantsCol, rotY);
 
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
+  // Left arm
+  eng.addBox(...tx(-0.36*scale, 1.14*scale, 0.04*scale), 0.13*scale, 0.48*scale, 0.13*scale, robeCol, rotY);
 
-  clock = new THREE.Clock();
-  animate();
+  // Right arm (holds staff)
+  const gloveCol = r.gloves >= 2 ? '#ffd966' : '#2c245c';
+  eng.addBox(...tx(0.36*scale, 1.24*scale, 0.12*scale), 0.13*scale, 0.36*scale, 0.13*scale, gloveCol, rotY);
+
+  // Neck & Head
+  eng.addBox(...tx(0, 1.56*scale, 0), 0.12*scale, 0.12*scale, 0.12*scale, '#f0c8a0', rotY);
+  eng.addBox(...tx(0, 1.80*scale, 0), 0.30*scale, 0.32*scale, 0.28*scale, '#f0c8a0', rotY);
+  // Hair (silver/blonde mage hair)
+  eng.addBox(...tx(0, 1.94*scale, -0.04*scale), 0.34*scale, 0.18*scale, 0.32*scale, '#ece4d0', rotY);
+  eng.addBox(...tx(0, 1.60*scale, -0.14*scale), 0.32*scale, 0.28*scale, 0.12*scale, '#ece4d0', rotY);
+
+  // Helmet / Crown (grows with helmet refine)
+  if (r.helmet >= 1) {
+    eng.addPrism(...tx(0, 2.04*scale, 0), 0.18*scale, 0.15*scale, 0.12*scale, 6, '#ffd700', true, rotY);
+    if (r.helmet >= 5) {
+      eng.addOctahedron(...tx(0, 2.18*scale, 0), 0.09*scale, '#00e5ff', true);
+    }
+  } else {
+    // Simple gold circlet
+    eng.addPrism(...tx(0, 1.98*scale, 0), 0.17*scale, 0.17*scale, 0.05*scale, 8, '#d4af37', true, rotY);
+  }
+
+  // Staff + Glowing Orb in right hand
+  const staffX = 0.44 * scale, staffZ = 0.22 * scale;
+  eng.addBox(...tx(staffX, 1.15*scale, staffZ), 0.055*scale, 1.75*scale, 0.055*scale, '#d4af37', rotY);
+  // Staff top crescent / gold ring
+  eng.addBox(...tx(staffX, 2.06*scale, staffZ), 0.28*scale, 0.10*scale, 0.08*scale, '#ffd966', rotY, 0, true);
+  // Floating orb (grows & brightens with weapon refine)
+  const orbRad = (0.14 + Math.min(r.weapon, 10) * 0.012) * scale;
+  const orbCol = r.weapon >= 5 ? '#ffd700' : '#00e5ff';
+  const bob = Math.sin(time * 3) * 0.04 * scale;
+  eng.addOctahedron(...tx(staffX, 2.16*scale + bob, staffZ), orbRad, orbCol, true);
 }
 
-function makeTextSprite(text, color) {
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 64;
-  const ctx = c.getContext('2d');
-  ctx.font = 'bold 24px sans-serif';
+// ================== WORLD 3D (HUB & WILD) ==================
+const worldCanvas = document.getElementById('world-canvas');
+const worldEng = new Canvas3D(worldCanvas);
+
+let wildMobs = [];
+let targetMobIdx = 0;
+
+function initWildMobs() {
+  wildMobs = [];
+  const coords = [
+    [-2.6, -1.4], [-1.0, -2.0], [0.6, -2.1], [2.2, -1.7],
+    [-3.1, 0.2], [2.8, 0.4], [-1.4, 1.2], [1.2, 1.3],
+    [0.0, 0.5], [-2.2, -0.3]
+  ];
+  coords.forEach((c, i) => {
+    const maxHp = Math.floor(90 + state.zoneLevel * 35);
+    wildMobs.push({
+      x: c[0], z: c[1],
+      hp: maxHp, maxHp,
+      alive: true, respawnAt: 0, phase: i * 0.9
+    });
+  });
+}
+
+function resizeWorld() {
+  worldCanvas.width = window.innerWidth;
+  worldCanvas.height = window.innerHeight;
+}
+
+function drawWorld3D() {
+  const w = worldCanvas.width, h = worldCanvas.height;
+  const time = performance.now() / 1000;
+
+  if (state.mode === 'hub') {
+    worldEng.clear('#141c22');
+
+    // Draw ground plane & capital arena emblem using 2D projected helpers
+    const ctx = worldEng.ctx;
+    ctx.save();
+    const cx = w * 0.5, cy = h * 0.58;
+
+    // Dark background floor
+    const grad = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.max(w, h) * 0.55);
+    grad.addColorStop(0, '#3b494e');
+    grad.addColorStop(0.65, '#253035');
+    grad.addColorStop(1, '#121820');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Concentric stone rings (isometric ellipse)
+    const rx = Math.min(w * 0.44, 240), ry = rx * 0.52;
+    for (let r = 1; r >= 0.35; r -= 0.16) {
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx * r, ry * r, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = '#1e272b';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // Golden central crest circle
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * 0.68, ry * 0.68, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#7e6a38';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#d4b259';
+    ctx.stroke();
+
+    // Golden eagle wings polygon in center
+    ctx.fillStyle = '#c9a64c';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - ry * 0.42);
+    ctx.lineTo(cx + rx * 0.48, cy - ry * 0.05);
+    ctx.lineTo(cx + rx * 0.34, cy + ry * 0.22);
+    ctx.lineTo(cx, cy + ry * 0.05);
+    ctx.lineTo(cx - rx * 0.34, cy + ry * 0.22);
+    ctx.lineTo(cx - rx * 0.48, cy - ry * 0.05);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4 Cyan glowing rune crystals around perimeter
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const px = cx + Math.cos(ang) * rx * 0.82;
+      const py = cy + Math.sin(ang) * ry * 0.82;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.fillStyle = '#28ecff';
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 14;
+      ctx.fillRect(-10, -6, 20, 12);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 3D Pillars & crystals around arena
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const px = Math.cos(ang) * 4.6, pz = Math.sin(ang) * 4.6;
+      worldEng.addBox(px, 1.0, pz, 0.55, 2.0, 0.55, '#5c6a72');
+      worldEng.addOctahedron(px * 0.9, 0.35, pz * 0.9, 0.26, '#26ecff', true);
+    }
+
+    // NPC 1: Стража
+    addSimpleNPC(worldEng, -2.9, 0, -1.6, '#1f6c8a', '#88d4f0');
+    // NPC 2: Распорядитель
+    addSimpleNPC(worldEng, -1.8, 0, -1.8, '#a67620', '#ffd966');
+
+    // Player 3D Hero in center of plaza
+    addHeroToEngine(worldEng, 0, 0.02, 0.35, Math.PI * 0.1 + Math.sin(time * 0.8) * 0.08, 1.05, state.refine, time);
+
+    // 3D Pet floating near hero
+    const petY = 2.75 + Math.sin(time * 3.2) * 0.14;
+    worldEng.addOctahedron(-0.65, petY, 0.35, 0.18, '#8a45e8', true);
+    worldEng.addBox(0.65, petY, 0.35, 0.26, 0.06, 0.12, '#a864ff', 0.4);
+
+    // Render 3D engine
+    worldEng.render([0, 8.2, 9.8], [0, 1.0, 0], Math.min(w, h) * 0.85);
+
+    // Labels over NPCs & Player
+    const ctx2 = worldEng.ctx;
+    const npc1Pos = projectPoint(-2.9, 2.15, -1.6, [0, 8.2, 9.8], [0, 1.0, 0], w, h);
+    const npc2Pos = projectPoint(-1.8, 2.15, -1.8, [0, 8.2, 9.8], [0, 1.0, 0], w, h);
+    const plPos = projectPoint(0, 2.35, 0.35, [0, 8.2, 9.8], [0, 1.0, 0], w, h);
+
+    drawWorldLabel(ctx2, 'Стража', npc1Pos.x, npc1Pos.y, '#ffe599');
+    drawWorldLabel(ctx2, 'Распорядитель', npc2Pos.x, npc2Pos.y, '#ffd966');
+    drawWorldLabel(ctx2, `[AVT] ${state.name}`, plPos.x, plPos.y, '#9cf0ff');
+
+  } else {
+    // ===== WILD FOREST MODE =====
+    worldEng.clear('#152e24');
+    const ctx = worldEng.ctx;
+
+    // Green forest ground gradient
+    const grad = ctx.createRadialGradient(w * 0.5, h * 0.55, 30, w * 0.5, h * 0.55, Math.max(w, h) * 0.6);
+    grad.addColorStop(0, '#3f704d');
+    grad.addColorStop(0.65, '#264a34');
+    grad.addColorStop(1, '#10241a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Ground diamond grid
+    ctx.strokeStyle = 'rgba(120,200,150,0.12)';
+    ctx.lineWidth = 1;
+    for (let i = -6; i <= 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5 + i * 55, h * 0.25);
+      ctx.lineTo(w * 0.5 + i * 55 + 120, h * 0.95);
+      ctx.stroke();
+    }
+
+    // Trees around edges
+    const treeCoords = [[-3.8,-1.8], [3.6,-2.0], [-4.0,1.2], [3.9,1.0], [-2.2,-2.6], [2.4,-2.5]];
+    treeCoords.forEach(([tx, tz]) => {
+      worldEng.addPrism(tx, 0.9, tz, 0.25, 0.18, 1.8, 6, '#4d3622');
+      worldEng.addPrism(tx, 2.3, tz, 1.0, 0.05, 1.9, 6, '#1e704e');
+    });
+
+    // Alive mobs ("Мёртвый селянин N ур.")
+    wildMobs.forEach((m, idx) => {
+      if (!m.alive) return;
+      const bob = Math.sin(time * 2 + m.phase) * 0.04;
+      // Zombie peasant body
+      worldEng.addBox(m.x, 0.72 + bob, m.z, 0.48, 0.65, 0.32, '#445c6c');
+      worldEng.addBox(m.x, 1.25 + bob, m.z, 0.32, 0.32, 0.32, '#6b4f3a');
+      worldEng.addBox(m.x - 0.14, 0.25, m.z, 0.16, 0.5, 0.16, '#4a3626');
+      worldEng.addBox(m.x + 0.14, 0.25, m.z, 0.16, 0.5, 0.16, '#4a3626');
+    });
+
+    // Player hero
+    addHeroToEngine(worldEng, 0, 0, 0.6, Math.PI * 0.08, 1.05, state.refine, time);
+
+    // Pet
+    const petY = 2.7 + Math.sin(time * 3.2) * 0.14;
+    worldEng.addOctahedron(-0.6, petY, 0.6, 0.17, '#8a45e8', true);
+
+    worldEng.render([0, 10.2, 10.8], [0, 0.8, -0.3], Math.min(w, h) * 0.85);
+
+    // Draw HP bars & names above each alive mob
+    const camPos = [0, 10.2, 10.8], lookAt = [0, 0.8, -0.3];
+    wildMobs.forEach((m) => {
+      if (!m.alive) return;
+      const sp = projectPoint(m.x, 1.8, m.z, camPos, lookAt, w, h);
+      const label = `Мёртвый селянин ${state.zoneLevel} ур.`;
+      drawWorldLabel(ctx, label, sp.x, sp.y - 8, '#ff9b9b');
+      // HP bar
+      const bw = 46, bh = 5;
+      ctx.fillStyle = '#1a0808';
+      ctx.fillRect(sp.x - bw / 2, sp.y - 4, bw, bh);
+      const pct = Math.max(0, Math.min(1, m.hp / m.maxHp));
+      ctx.fillStyle = '#e02b2b';
+      ctx.fillRect(sp.x - bw / 2 + 1, sp.y - 3, (bw - 2) * pct, bh - 2);
+    });
+
+    const plPos = projectPoint(0, 2.3, 0.6, camPos, lookAt, w, h);
+    drawWorldLabel(ctx, `[AVT] ${state.name}`, plPos.x, plPos.y, '#9cf0ff');
+  }
+}
+
+function addSimpleNPC(eng, x, z, bodyCol, accentCol) {
+  eng.addPrism(x, 0.75, z, 0.34, 0.24, 1.0, 8, bodyCol);
+  eng.addBox(x, 1.45, z, 0.28, 0.28, 0.26, '#f0c8a0');
+  eng.addOctahedron(x - 0.3, 1.32, z, 0.12, accentCol, true);
+  eng.addOctahedron(x + 0.3, 1.32, z, 0.12, accentCol, true);
+}
+
+function projectPoint(x, y, z, camPos, lookAt, w, h, fov) {
+  const F = fov || Math.min(w, h) * 0.85;
+  const dx = lookAt[0] - camPos[0], dy = lookAt[1] - camPos[1], dz = lookAt[2] - camPos[2];
+  const dist = Math.hypot(dx, dy, dz) || 1;
+  const fx = dx / dist, fy = dy / dist, fz = dz / dist;
+  let rx = -fz, ry = 0, rz = fx;
+  const rlen = Math.hypot(rx, ry, rz) || 1;
+  rx /= rlen; rz /= rlen;
+  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+
+  const px = x - camPos[0], py = y - camPos[1], pz = z - camPos[2];
+  const xCam = px * rx + py * ry + pz * rz;
+  const yCam = px * ux + py * uy + pz * uz;
+  const zCam = px * fx + py * fy + pz * fz;
+  const scale = F / Math.max(0.5, zCam);
+  return { x: w / 2 + xCam * scale, y: h / 2 - yCam * scale };
+}
+
+function drawWorldLabel(ctx, text, x, y, color) {
+  ctx.save();
+  ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#000';
-  ctx.fillText(text, 128, 42);
+  ctx.fillText(text, x + 1, y + 1);
   ctx.fillStyle = color;
-  ctx.fillText(text, 128, 40);
-  const tex = new THREE.CanvasTexture(c);
-  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  spr.scale.set(2.6, 0.65, 1);
-  return spr;
+  ctx.fillText(text, x, y);
+  ctx.restore();
 }
 
-function worldToScreen(x, y, z) {
-  const v = new THREE.Vector3(x, y, z).project(camera);
-  return {
-    x: (v.x * 0.5 + 0.5) * window.innerWidth,
-    y: (-v.y * 0.5 + 0.5) * window.innerHeight
-  };
-}
+// ================== 3D HERO PREVIEW (IN MODAL) ==================
+let heroPreviewEng = null;
+let heroPreviewRotY = 0.4;
+let heroDragging = false;
+let heroLastX = 0;
 
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = clock.getDelta();
-  const t = clock.elapsedTime;
+function initHeroPreview() {
+  const canvas = document.getElementById('hero3d-canvas');
+  if (!canvas) return;
+  heroPreviewEng = new Canvas3D(canvas);
 
-  // Idle breathing & staff glow
-  if (playerGroup) {
-    playerGroup.position.y = Math.sin(t * 2.2) * 0.03;
-    if (attackAnim > 0) {
-      attackAnim = Math.max(0, attackAnim - dt);
-      const p = Math.sin((1 - attackAnim / 0.28) * Math.PI);
-      playerGroup.userData.armPivot.rotation.x = -p * 1.8;
-      playerGroup.rotation.y = Math.PI * 0.12 - p * 0.3;
-    } else {
-      playerGroup.userData.armPivot.rotation.x = 0;
-      playerGroup.rotation.y = Math.PI * 0.12;
-    }
-    if (playerGroup.userData.orb) {
-      playerGroup.userData.orb.rotation.y += dt * 2.2;
-    }
-  }
-
-  // Pet floating
-  if (petGroup) {
-    petGroup.position.y = 2.65 + Math.sin(t * 3.4) * 0.14;
-    petGroup.position.x = -0.7 + Math.cos(t * 1.1) * 0.15;
-    petGroup.rotation.y = Math.sin(t * 1.5) * 0.25;
-  }
-
-  // Update wild mobs & project HP tags
-  if (state.mode === 'wild') {
-    wildMobs.forEach(mob => {
-      if (mob.alive) {
-        mob.group.position.y = Math.sin(t * 2 + mob.phase) * 0.05;
-        mob.group.rotation.y = Math.sin(t * 0.7 + mob.phase) * 0.15;
-        const scr = worldToScreen(mob.group.position.x, 2.05, mob.group.position.z);
-        mob.tag.style.display = 'block';
-        mob.tag.style.left = (scr.x - 30) + 'px';
-        mob.tag.style.top = (scr.y - 14) + 'px';
-        const pct = Math.max(0, Math.min(100, (mob.hp / mob.maxHp) * 100));
-        const bar = mob.tag.querySelector('.mob-hp');
-        if (bar) bar.style.width = pct + '%';
-      } else {
-        mob.group.visible = false;
-        mob.tag.style.display = 'none';
-        if (Date.now() >= mob.respawnAt) {
-          mob.alive = true;
-          mob.hp = mob.maxHp;
-          mob.group.visible = true;
-        }
-      }
-    });
-  } else {
-    wildMobs.forEach(m => { m.tag.style.display = 'none'; });
-  }
-
-  renderer.render(scene, camera);
-}
-
-// ================== MODE SWITCH: HUB <-> WILD ==================
-function switchMode(newMode) {
-  state.mode = newMode || (state.mode === 'hub' ? 'wild' : 'hub');
-  const isHub = state.mode === 'hub';
-  hubGroup.visible = isHub;
-  wildGroup.visible = !isHub;
-
-  if (isHub) {
-    scene.background = new THREE.Color(0x141c22);
-    scene.fog = new THREE.Fog(0x141c22, 18, 42);
-    camera.position.set(0, 11.2, 11.8);
-    document.getElementById('mode-banner').textContent = 'SHOP · СТОЛИЦА';
-    document.getElementById('minimap-label').textContent = 'Столица';
-  } else {
-    scene.background = new THREE.Color(0x162c26);
-    scene.fog = new THREE.Fog(0x162c26, 18, 40);
-    camera.position.set(0, 13.5, 12.2);
-    document.getElementById('mode-banner').textContent = 'ЛЕС · БОЙ';
-    document.getElementById('minimap-label').textContent = 'Ледяной предел - 34 ур.';
-  }
-  camera.lookAt(0, 0.8, 0);
-  toast(isHub ? 'Вы в Столице' : 'Ледяной предел - 34 ур.');
-  saveState();
-}
-
-// ================== COMBAT & SKILLS ==================
-function doAttack() {
-  if (state.mode === 'hub') {
-    switchMode('wild');
-    return;
-  }
-  attackAnim = 0.28;
-  // Find nearest alive mob
-  let target = wildMobs.find(m => m.alive && m.hp > 0);
-  if (!target) return;
-  const dmg = 2800 + Math.floor(Math.random() * 1400);
-  target.hp -= dmg;
-  showFloatDmg(`-${dmg}`, target.group.position);
-  if (target.hp <= 0) {
-    target.alive = false;
-    target.group.visible = false;
-    target.respawnAt = Date.now() + 4500;
-    state.kills += 1;
-    state.gold += 15000;
-    state.vigor += 25;
-    addChatLine(`⚔️ Побеждён <b>Мёртвый селянин 34</b>: +15K 🪙, +25 опыта`);
-    updateHUD();
-  }
-}
-
-function showFloatDmg(txt, pos3d) {
-  const scr = worldToScreen(pos3d.x, 1.9, pos3d.z);
-  const el = document.createElement('div');
-  el.className = 'dmg-float';
-  el.textContent = txt;
-  el.style.left = (scr.x + (Math.random() * 30 - 15)) + 'px';
-  el.style.top = (scr.y - 10) + 'px';
-  document.body.appendChild(el);
-  setTimeout(() => el.remove(), 800);
-}
-
-function castSkill(slotIndex) {
-  const now = Date.now();
-  if (state.skillsCd[slotIndex] && state.skillsCd[slotIndex] > now) {
-    toast('Навык перезаряжается');
-    return;
-  }
-  state.skillsCd[slotIndex] = now + 8000;
-  if (state.mp >= 120) state.mp -= 120;
-  if (state.mode === 'hub') switchMode('wild');
-  attackAnim = 0.28;
-
-  // AoE damage to 3 mobs
-  const alive = wildMobs.filter(m => m.alive).slice(0, 3);
-  if (alive.length === 0) return;
-  const dmg = 6500 + slotIndex * 1200;
-  alive.forEach(m => {
-    m.hp -= dmg;
-    showFloatDmg(`-${dmg}`, m.group.position);
-    if (m.hp <= 0) {
-      m.alive = false;
-      m.group.visible = false;
-      m.respawnAt = Date.now() + 4500;
-      state.gold += 20000;
-      state.kills += 1;
-    }
+  canvas.addEventListener('pointerdown', e => {
+    heroDragging = true;
+    heroLastX = e.clientX;
   });
-  toast(`✨ Навык #${slotIndex + 1} нанёс ${dmg} урона!`);
-  updateHUD();
+  window.addEventListener('pointermove', e => {
+    if (!heroDragging) return;
+    const dx = e.clientX - heroLastX;
+    heroLastX = e.clientX;
+    heroPreviewRotY += dx * 0.015;
+  });
+  window.addEventListener('pointerup', () => { heroDragging = false; });
 }
 
-function usePotion() {
-  if (state.potions <= 0) { toast('Зелья закончились'); return; }
-  state.potions -= 1;
-  state.hp = Math.min(state.maxHp, state.hp + 1800);
-  toast('🧪 Восстановлено +1800 HP');
-  updateHUD();
+function drawHeroPreview3D() {
+  if (!heroPreviewEng) return;
+  const canvas = document.getElementById('hero3d-canvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const time = performance.now() / 1000;
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Background glow & pedestal
+  const grad = ctx.createRadialGradient(w/2, h*0.62, 10, w/2, h*0.62, w*0.48);
+  grad.addColorStop(0, 'rgba(85,130,195,0.42)');
+  grad.addColorStop(1, 'rgba(8,12,22,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Pedestal ellipse
+  ctx.beginPath();
+  ctx.ellipse(w/2, h*0.84, 68, 20, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#4a4640';
+  ctx.fill();
+  ctx.strokeStyle = '#c8a24a';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Rotate automatically when not dragging
+  if (!heroDragging) heroPreviewRotY += 0.008;
+
+  heroPreviewEng.clear(null);
+  addHeroToEngine(heroPreviewEng, 0, 0, 0, heroPreviewRotY, 0.92, state.refine, time);
+  heroPreviewEng.render([0, 1.55, 5.2], [0, 1.12, 0], 265);
 }
 
-// ================== BUILD SKILL BARS ==================
-const SKILL_ICONS_ROW1 = ['❄️','⚡','🌊','🌀','🌪️','🩸','🔮','💚','☀️','🔥','🟣','💠'];
-const SKILL_ICONS_ROW2 = ['🔴','🔵','🪨','💎','🧪','💛','🗝️','📜','🧪','🧪','',''];
-const SKILL_ICONS_ROW3 = ['🌊','🔥','🗡️','🦅','❄️','📜','💥','✨','🛡️','⚔️','-','='];
+// ================== UI RENDERING ==================
+const SLOT_META = [
+  { key:'weapon', label:'Оружие', ic:'🪄', gemCol:'#ff4d6d' },
+  { key:'helmet', label:'Шлем', ic:'👑', gemCol:'#00d2ff' },
+  { key:'armor', label:'Доспех', ic:'🥋', gemCol:'#00d2ff' },
+  { key:'gloves', label:'Перчатки', ic:'🧤', gemCol:'#ff4d6d' },
+  { key:'pants', label:'Поножи', ic:'👖', gemCol:'#00d2ff' },
+  { key:'boots', label:'Обувь', ic:'👢', gemCol:'#00d2ff' }
+];
 
-function renderSkillBars() {
-  const r1 = document.getElementById('skill-row-1');
-  const r2 = document.getElementById('skill-row-2');
-  const r3 = document.getElementById('skill-row-3');
-
-  r1.innerHTML = SKILL_ICONS_ROW1.map((ic, i) => `
-    <div class="slot" data-skill="${i}" title="Навык ${i + 1}">
-      <span>${ic}</span>
-      <div class="cd-hint" id="cd-hint-${i}">0</div>
-    </div>
-  `).join('');
-
-  r2.innerHTML = SKILL_ICONS_ROW2.map((ic, i) => {
-    if (!ic) return `<div class="slot item-slot small" style="opacity:0.35;"></div>`;
-    const cnt = i === 0 ? state.potions + '99+' : (i === 1 ? state.manaPotions + '99+' : (i === 2 ? '79' : i === 3 ? '63' : i === 4 ? '3' : i === 5 ? '1' : i === 6 ? '1' : '99+'));
-    return `<div class="slot item-slot small" data-item="${i}" title="Предмет">
-      <span class="key-hint">${i + 1}</span>
-      <span>${ic}</span>
-      <span class="count-hint">${cnt}</span>
+function renderEquipSlots6() {
+  const grid = document.getElementById('equip-slots-grid');
+  if (!grid) return;
+  grid.innerHTML = SLOT_META.map(s => {
+    const r = state.refine[s.key] || 0;
+    return `<div class="eq-cell" data-eq-slot="${s.key}">
+      <div class="eq-ic">${s.ic}<span class="eq-plus">+${r}</span></div>
+      <div class="eq-name">${s.label}</div>
+      <div class="gems"><i style="background:${s.gemCol}"></i><i style="background:${s.gemCol}"></i><i style="background:${s.gemCol}"></i></div>
     </div>`;
   }).join('');
 
-  r3.innerHTML = SKILL_ICONS_ROW3.map((ic, i) => `
-    <div class="slot small" data-skill="${(i + 4) % 12}" title="Быстрый слот ${i + 1}">
-      <span class="key-hint">${(i + 1) % 10}</span>
-      <span>${ic}</span>
-    </div>
-  `).join('');
-
-  r1.querySelectorAll('.slot').forEach(el => {
-    el.onclick = () => castSkill(parseInt(el.dataset.skill, 10));
-  });
-  r2.querySelectorAll('.slot[data-item]').forEach(el => {
-    el.onclick = () => usePotion();
-  });
-  r3.querySelectorAll('.slot').forEach(el => {
-    el.onclick = () => castSkill(parseInt(el.dataset.skill, 10));
+  grid.querySelectorAll('.eq-cell').forEach(cell => {
+    cell.onclick = () => upgradeSlot(cell.dataset.eqSlot);
   });
 }
 
-// ================== HERO & BAG MODAL ==================
-const BAG_ITEMS_PRESET = [
-  { ic:'🪙', cnt:'60M', cls:'rare-gold' }, { ic:'📿', p:'+2', cls:'rare-gold' },
-  { ic:'👑', p:'+1', cls:'rare-gold' }, { ic:'👑', p:'+1', cls:'rare-gold' },
-  { ic:'👑', p:'+1', cls:'rare-gold' }, { ic:'👑', p:'+1', cls:'rare-gold' },
-  { ic:'💍', p:'+1', cls:'rare-gold' }, { ic:'💍', p:'+1', cls:'rare-gold' },
-  { ic:'🧤', p:'+1' }, { ic:'🧤', p:'+1' }, { ic:'🧤', p:'+1' }, { ic:'👖', p:'+1' },
-  { ic:'👖', p:'+1' }, { ic:'👢', p:'+1' }, { ic:'👢', p:'+1' },
-  { ic:'🧪', cnt:'99+', cls:'rare-gold' }, { ic:'🧪', cnt:'99+' }, { ic:'🍶', cnt:'79' },
-  { ic:'💎', cnt:'63' }, { ic:'🧪', cnt:'3', cls:'rare-gold' }, { ic:'💛', cnt:'1', cls:'rare-gold' },
-  { ic:'🗝️', cnt:'1' }, { ic:'📜', cnt:'99+', cls:'rare-gold' },
-  { ic:'🪨', cnt:'330,33', cls:'locked' }, { ic:'🪵', cnt:'196', cls:'locked' }, { ic:'⛏️', cnt:'271,272', cls:'locked' },
-  { ic:'🔮', cnt:'71', cls:'locked' }, { ic:'🧴', cnt:'44.1K', cls:'locked' }, { ic:'🧴', cnt:'49.5K', cls:'locked' },
-  { ic:'💠', cnt:'502', cls:'rare-gold' }, { ic:'💠', cnt:'281,324', cls:'rare-gold' }, { ic:'💠', cnt:'641', cls:'rare-gold' },
-];
+function upgradeSlot(slot) {
+  const r = state.refine[slot] || 0;
+  if (r >= 10) { toast('Максимальная заточка +10!'); return; }
+  const costGold = 40 + r * 35;
+  const costDia = r >= 5 ? 2 : 0;
+  if (state.gold < costGold) { toast(`Нужно ${costGold} 🪙`); return; }
+  if (state.diamonds < costDia) { toast(`Нужно ${costDia} 💎`); return; }
+  state.gold -= costGold;
+  state.diamonds -= costDia;
+  state.refine[slot] = r + 1;
+
+  // Stat boost
+  state.atk += 6;
+  state.def += 3;
+  state.maxHp += 15;
+  state.hp = state.maxHp;
+  state.power += 45;
+  state.rurPower += 30;
+
+  toast(`Слот «${SLOT_META.find(x => x.key === slot)?.label}» → +${r + 1}!`);
+  renderEquipSlots6();
+  renderBag();
+  updateHUD();
+  saveState();
+}
+
+// ================== BAG RENDERING ==================
+let currentBagFilter = 'Все';
 
 function renderBag() {
   const grid = document.getElementById('bag-grid');
+  if (!grid) return;
+  const items = state.bagItems.filter(it => currentBagFilter === 'Все' || it.cat === currentBagFilter);
   let html = '';
-  for (let i = 0; i < 49; i++) {
-    const it = BAG_ITEMS_PRESET[i % BAG_ITEMS_PRESET.length];
-    html += `<div class="bag-cell ${it.cls || ''}">
-      ${it.p ? `<span class="b-plus">${it.p}</span>` : ''}
-      ${it.cls === 'locked' ? `<span class="b-lock">🔒</span>` : ''}
+  items.forEach(it => {
+    html += `<div class="bag-cell ${it.plus ? 'gold-border' : ''}" data-bag-id="${it.id}">
+      ${it.plus ? `<span class="b-plus">+${it.plus}</span>` : ''}
       <span>${it.ic}</span>
       ${it.cnt ? `<span class="b-cnt">${it.cnt}</span>` : ''}
     </div>`;
+  });
+  const emptyCount = Math.max(0, 18 - items.length);
+  for (let i = 0; i < Math.min(emptyCount, 12); i++) {
+    html += `<div class="bag-cell" style="opacity:0.35;"></div>`;
   }
   grid.innerHTML = html;
-  document.getElementById('bag-cells').textContent = state.bagCells;
+  document.getElementById('bag-cells').textContent = state.bagItems.length;
+
+  grid.querySelectorAll('.bag-cell[data-bag-id]').forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.bagId;
+      const idx = state.bagItems.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      const it = state.bagItems[idx];
+      if (it.cat === 'Расходники') {
+        state.hp = Math.min(state.maxHp, state.hp + 60);
+        toast(`Использовано: ${it.name} (+60 HP)`);
+        it.cnt = (it.cnt || 1) - 1;
+        if (it.cnt <= 0) state.bagItems.splice(idx, 1);
+        renderBag(); updateHUD(); saveState();
+      } else {
+        const price = 25 * (it.plus || 1);
+        state.gold += price;
+        state.bagItems.splice(idx, 1);
+        toast(`Продано «${it.name}» за ${price} 🪙`);
+        renderBag(); updateHUD(); saveState();
+      }
+    };
+  });
 }
 
-function openHeroModal() {
-  document.getElementById('modal-hero').classList.add('open');
-  document.getElementById('m-gold').textContent = fmtNum(state.gold);
-  document.getElementById('m-diamonds').textContent = state.diamonds;
-  document.getElementById('hero-modal-name').textContent = state.name;
-  document.getElementById('hero-modal-class').textContent = `Маг · ${state.level} ур.`;
-  document.getElementById('st-power').textContent = fmtNum(state.combatPower);
-  document.getElementById('st-rur').textContent = fmtNum(state.rurPower);
-  document.getElementById('st-hp').textContent = fmtNum(state.maxHp);
-  document.getElementById('st-mp').textContent = fmtNum(state.maxMp);
-  document.getElementById('st-atk').textContent = fmtNum(state.atk);
-  document.getElementById('st-def').textContent = fmtNum(state.def);
-  for (const slot of ['weapon','helmet','armor','gloves','pants','boots']) {
-    const el = document.getElementById('eq-plus-' + slot);
-    if (el) el.textContent = '+' + state.refine[slot];
-  }
-  renderBag();
-  copyHeroToPreview();
-}
-
-function copyHeroToPreview() {
-  // Copy current main WebGL frame cropped around center into hero preview canvas
-  const prev = document.getElementById('hero-preview-canvas');
-  const ctx = prev.getContext('2d');
-  ctx.clearRect(0, 0, prev.width, prev.height);
-  const cw = renderer.domElement.width;
-  const ch = renderer.domElement.height;
-  const cropW = Math.min(cw, Math.floor(ch * 0.45));
-  const cropH = Math.floor(ch * 0.72);
-  const sx = Math.floor((cw - cropW) / 2);
-  const sy = Math.floor(ch * 0.22);
-  try {
-    ctx.drawImage(renderer.domElement, sx, sy, cropW, cropH, 0, 0, prev.width, prev.height);
-  } catch (e) {}
-}
-
-// ================== GENERIC MODALS ==================
-function openGenericModal(title, html) {
-  document.getElementById('generic-title').textContent = title;
-  document.getElementById('generic-body').innerHTML = html;
-  document.getElementById('modal-generic').classList.add('open');
-}
-
-function openPetModal() {
-  openGenericModal('ПИТОМЕЦ', `
-    <div class="g-card">
-      <h4>🐉 Малый дракон (Активен)</h4>
-      <p>Уровень: 34 · Даёт +15% к атаке и +8% к золоту. Летает рядом с героем.</p>
-      <button class="btn gold" onclick="toast('Питомец усилен!');closeModals();">Улучшить (15K 🪙)</button>
-    </div>
-    <div class="g-card">
-      <h4>🦅 Боевой ястреб</h4>
-      <p>Уровень: 20 · Даёт +10% к крит. урону.</p>
-      <button class="btn" onclick="state.pet='Боевой ястреб';toast('Выбран питомец: Ястреб');saveState();closeModals();">Выбрать</button>
-    </div>
-    <div class="g-card">
-      <h4>🐺 Ледяной волк</h4>
-      <p>Уровень: 34 · Даёт +12% к защите.</p>
-      <button class="btn" onclick="state.pet='Ледяной волк';toast('Выбран питомец: Волк');saveState();closeModals();">Выбрать</button>
-    </div>
-  `);
-}
-
-function openMountModal() {
-  openGenericModal('МАУНТ', `
-    <div class="g-card">
-      <h4>🐎 Боевой конь (Активен)</h4>
-      <p>Скорость передвижения: +60%. Боевая мощь: +12 000.</p>
-      <button class="btn gold" onclick="toast('Маунт прокачан!');closeModals();">Улучшить</button>
-    </div>
-    <div class="g-card">
-      <h4>🦌 Небесный олень</h4>
-      <p>Скорость: +80%. Эффект снежной ауры.</p>
-      <button class="btn" onclick="state.mount='Небесный олень';toast('Выбран маунт: Небесный олень');saveState();closeModals();">Оседлать</button>
-    </div>
-    <div class="g-card">
-      <h4>🐉 Дракон Пустоты</h4>
-      <p>Скорость: +100%. Премиум-маунт сезона 1.</p>
-      <button class="btn" onclick="state.mount='Дракон Пустоты';toast('Выбран маунт: Дракон Пустоты');saveState();closeModals();">Оседлать</button>
-    </div>
-  `);
-}
-
-function openSkillsModal() {
-  openGenericModal('НАВЫКИ', SKILL_ICONS_ROW1.map((ic, i) => `
-    <div class="g-card">
-      <h4>${ic} Навык #${i + 1}</h4>
-      <p>Урон: ${6500 + i * 1200} · Расход маны: 120 · Перезарядка: 8 сек.</p>
-      <button class="btn" onclick="castSkill(${i});closeModals();">Применить</button>
-    </div>
-  `).join(''));
-}
-
-function openShopModal() {
-  openGenericModal('МАГАЗИН WARLANDS', `
-    <div class="g-card">
-      <h4>🪙 Сундук 60M золота</h4>
-      <p>Мгновенно +60 000 000 золота в казну.</p>
-      <button class="btn gold" onclick="state.gold+=60000000;updateHUD();saveState();toast('+60M золота!');">Получить</button>
-    </div>
-    <div class="g-card">
-      <h4>💎 100 Алмазов</h4>
-      <p>Премиум-валюта для лавки и ячеек сумки.</p>
-      <button class="btn" onclick="state.diamonds+=100;updateHUD();saveState();toast('+100 алмазов!');">Купить (100 ⭐)</button>
-    </div>
-    <div class="g-card">
-      <h4>👑 VIP 2 Набор</h4>
-      <p>+20% опыта, +15% добычи, уникальный титул.</p>
-      <button class="btn gold" onclick="state.power+=500000;updateHUD();saveState();toast('VIP 2 активен!');">Активировать</button>
-    </div>
-  `);
-}
-
-function openEventsModal() {
-  openGenericModal('СОБЫТИЯ И СЕЗОН 1', `
-    <div class="g-card">
-      <h4>🏆 Сезон 1 · Награда 20 000 💎</h4>
-      <p>Убито мобов: <b>${state.kills}</b>. Награда за 100 убийств.</p>
-      <button class="btn gold" onclick="state.diamonds+=20;updateHUD();saveState();toast('Награда сезона: +20 💎!');">Забрать</button>
-    </div>
-    <div class="g-card">
-      <h4>🎁 Ежедневный трофейный сундук</h4>
-      <p>Сундук «Ледяная застава» · шанс $192 в ленте наград.</p>
-      <button class="btn" onclick="state.potions+=10;state.gold+=500000;updateHUD();saveState();toast('Сундук открыт: +500K 🪙, +10 зелий!');">Открыть</button>
-    </div>
-    <div class="g-card">
-      <h4>👹 Мировой босс</h4>
-      <p>Перейти в «Ледяной предел - 34 ур.» и включить авто-бой.</p>
-      <button class="btn" onclick="switchMode('wild');state.autoBattle=true;updateHUD();closeModals();">В бой!</button>
-    </div>
-  `);
-}
-
-function openMenuModal() {
-  openGenericModal('МЕНЮ', `
-    <div class="g-card">
-      <h4>🌲 Столица / Ледяной предел</h4>
-      <p>Переключить локацию (как кнопкой слева сверху).</p>
-      <button class="btn" onclick="switchMode();closeModals();">Сменить локацию</button>
-    </div>
-    <div class="g-card">
-      <h4>⚔️ Авто-бой (AFK)</h4>
-      <p>Автоматическая атака мобов и сбор лута.</p>
-      <button class="btn gold" onclick="state.autoBattle=!state.autoBattle;updateHUD();closeModals();toast(state.autoBattle?'Авто-бой ВКЛ':'Авто-бой ВЫКЛ');">Переключить</button>
-    </div>
-    <div class="g-card">
-      <h4>🔄 Сброс прогресса</h4>
-      <p>Вернуть стартовые параметры 66 уровня.</p>
-      <button class="btn" onclick="localStorage.removeItem('${SAVE_KEY}');location.reload();">Сбросить</button>
-    </div>
-  `);
-}
-
-function closeModals() {
-  document.getElementById('modal-hero').classList.remove('open');
-  document.getElementById('modal-generic').classList.remove('open');
-}
-window.closeModals = closeModals;
-
-// ================== MINIMAP RENDERING ==================
-function drawMinimap() {
-  const canvas = document.getElementById('minimap-canvas');
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width, h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-
-  // Background
-  ctx.fillStyle = state.mode === 'hub' ? 'rgba(35,45,52,0.85)' : 'rgba(34,68,58,0.85)';
-  ctx.fillRect(0, 0, w, h);
-
-  // Center player arrow
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  ctx.arc(w / 2, h / 2, 4, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (state.mode === 'hub') {
-    ctx.strokeStyle = '#c8a24a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(w / 2, h / 2, 28, 0, Math.PI * 2);
-    ctx.stroke();
-    // NPC golden dots
-    ctx.fillStyle = '#ffd966';
-    ctx.beginPath(); ctx.arc(w / 2 - 20, h / 2 - 14, 3, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(w / 2 - 12, h / 2 - 18, 3, 0, Math.PI * 2); ctx.fill();
-  } else {
-    // Red dots for mobs
-    ctx.fillStyle = '#ff3b3b';
-    wildMobs.forEach(m => {
-      if (!m.alive) return;
-      const dx = w / 2 + (m.baseX - playerGroup.position.x) * 6;
-      const dy = h / 2 + (m.baseZ - playerGroup.position.z) * 6;
-      ctx.beginPath();
-      ctx.arc(dx, dy, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    });
-  }
-}
-
-// ================== HUD & LOOP ==================
+// ================== HUD UPDATE ==================
 function updateHUD() {
   document.getElementById('hud-name').textContent = state.name;
   document.getElementById('hud-lvl').textContent = state.level;
-  document.getElementById('hud-hp-txt').textContent = `${Math.floor(state.hp)} / ${state.maxHp}`;
-  document.getElementById('hud-mp-txt').textContent = `${Math.floor(state.mp)} / ${state.maxMp}`;
-  document.getElementById('cur-gold').textContent = fmtNum(state.gold);
+  document.getElementById('hp-txt').textContent = `${Math.floor(state.hp)} / ${state.maxHp}`;
+  document.getElementById('mp-txt').textContent = `${Math.floor(state.mp)} / ${state.maxMp}`;
+  document.getElementById('hp-fill').style.width = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100)) + '%';
+  document.getElementById('mp-fill').style.width = Math.max(0, Math.min(100, (state.mp / state.maxMp) * 100)) + '%';
+
+  document.getElementById('cur-gold').textContent = Math.floor(state.gold).toLocaleString('ru-RU');
   document.getElementById('cur-diamonds').textContent = state.diamonds;
-  document.getElementById('cur-power').textContent = fmtNum(state.power);
+  document.getElementById('cur-power').textContent = Math.floor(state.power).toLocaleString('ru-RU');
+
+  document.getElementById('mode-lbl').textContent = state.mode === 'hub' ? 'СТОЛИЦА' : 'ЛЕС · БОЙ';
+  document.getElementById('minimap-lbl').textContent = state.mode === 'hub' ? 'Столица' : `Ледяной предел - ${state.zoneLevel} ур.`;
   document.getElementById('btn-afk').classList.toggle('active', state.autoBattle);
 
-  // Skill cooldown overlays
+  // Update modal fields if open
+  document.getElementById('m-gold').textContent = Math.floor(state.gold).toLocaleString('ru-RU');
+  document.getElementById('m-diamonds').textContent = state.diamonds;
+  document.getElementById('hero-name-lbl').textContent = state.name;
+  document.getElementById('hero-sub-lbl').textContent = `Маг · ${state.level} ур.`;
+  document.getElementById('virtue-strip').textContent = `Добродетель ${state.level} ур. · +1% ко всем добродетелям · Бодрость 0 / 13 000`;
+  document.getElementById('st-power').textContent = Math.floor(state.power).toLocaleString('ru-RU');
+  document.getElementById('st-rur').textContent = Math.floor(state.rurPower).toLocaleString('ru-RU');
+  document.getElementById('st-hp').textContent = Math.floor(state.maxHp);
+  document.getElementById('st-mp').textContent = Math.floor(state.maxMp);
+  document.getElementById('st-atk').textContent = Math.floor(state.atk);
+  document.getElementById('st-def').textContent = Math.floor(state.def);
+  document.getElementById('st-xp').textContent = `${Math.floor(state.xp)} / ${state.xpNext}`;
+  document.getElementById('st-kills').textContent = state.kills;
+
+  // Skill cooldowns
   const now = Date.now();
-  for (let i = 0; i < 12; i++) {
-    const el = document.getElementById('cd-hint-' + i);
+  for (let i = 0; i < 8; i++) {
+    const el = document.getElementById('cd-' + i);
     if (!el) continue;
-    const left = (state.skillsCd[i] || 0) - now;
+    const left = (state.skillCd[i] || 0) - now;
     if (left > 0) {
       el.style.display = 'flex';
       el.textContent = Math.ceil(left / 1000) + 'с';
@@ -1601,6 +1353,325 @@ function updateHUD() {
   }
 }
 
+// ================== SKILL BARS ==================
+const SKILL_ICS_1 = ['❄️','⚡','🌊','🌀','🌪️','🔥','💚','💠'];
+const ITEM_ICS_2 = ['🧪','💧','🔮','📜','💛','🗝️','💎','🪨'];
+
+function renderSkillBars() {
+  const r1 = document.getElementById('skill-row-1');
+  const r2 = document.getElementById('skill-row-2');
+
+  r1.innerHTML = SKILL_ICS_1.map((ic, i) => `
+    <div class="slot" data-skill="${i}">
+      <span>${ic}</span>
+      <div class="cd-hint" id="cd-${i}">0</div>
+    </div>
+  `).join('');
+
+  r2.innerHTML = ITEM_ICS_2.map((ic, i) => {
+    const cnt = i === 0 ? state.potions : (i === 1 ? state.manaPotions : (i === 2 ? '1' : '3'));
+    return `<div class="slot item-slot" data-item="${i}">
+      <span class="key-hint">${i + 1}</span>
+      <span>${ic}</span>
+      <span class="cnt-hint">${cnt}</span>
+    </div>`;
+  }).join('');
+
+  r1.querySelectorAll('.slot').forEach(el => {
+    el.onclick = () => castSkill(parseInt(el.dataset.skill, 10));
+  });
+  r2.querySelectorAll('.slot').forEach(el => {
+    el.onclick = () => usePotion();
+  });
+}
+
+// ================== COMBAT & PROGRESSION ==================
+function switchMode(forced) {
+  state.mode = forced || (state.mode === 'hub' ? 'wild' : 'hub');
+  if (state.mode === 'wild' && wildMobs.length === 0) initWildMobs();
+  toast(state.mode === 'hub' ? 'Столица' : `Ледяной предел — ${state.zoneLevel} ур.`);
+  updateHUD();
+  saveState();
+}
+
+function doAttack() {
+  if (state.mode === 'hub') {
+    switchMode('wild');
+  }
+  let target = wildMobs.find(m => m.alive && m.hp > 0);
+  if (!target) return;
+
+  let dmg = Math.max(8, Math.floor(state.atk - state.zoneLevel * 1.2 + Math.random() * 8));
+  const crit = Math.random() < 0.15;
+  if (crit) dmg = Math.floor(dmg * 1.5);
+  target.hp -= dmg;
+
+  const sp = projectPoint(target.x, 1.8, target.z, [0, 10.2, 10.8], [0, 0.8, -0.3], worldCanvas.width, worldCanvas.height);
+  showFloatDmg((crit ? '💥' : '-') + dmg, sp.x, sp.y, crit ? '#ffd700' : '#ff5e5e');
+
+  if (target.hp <= 0) {
+    target.alive = false;
+    target.respawnAt = Date.now() + 4200;
+    onMobKilled();
+  }
+  updateHUD();
+}
+
+function onMobKilled() {
+  state.kills += 1;
+  const goldGain = 35 + state.level * 12;
+  const xpGain = 25 + state.zoneLevel * 8;
+  state.gold += goldGain;
+  state.xp += xpGain;
+
+  // Drop chance
+  if (Math.random() < 0.35) {
+    state.bagItems.push({
+      id: 'drop_' + Date.now(),
+      name: 'Трофей селянина',
+      ic: '🪙',
+      cnt: 1,
+      cat: 'Материалы'
+    });
+  }
+
+  // Level up
+  while (state.xp >= state.xpNext && state.level < 100) {
+    state.xp -= state.xpNext;
+    state.level += 1;
+    state.xpNext = Math.floor(state.xpNext * 1.35);
+    state.maxHp += 35;
+    state.maxMp += 15;
+    state.atk += 6;
+    state.def += 3;
+    state.power += 55;
+    state.rurPower += 40;
+    state.hp = state.maxHp;
+    state.mp = state.maxMp;
+    state.diamonds += 2;
+    if (state.level % 5 === 0) state.zoneLevel += 1;
+    addChatLine(`🎉 <b>Уровень ${state.level}!</b> +35 HP, +6 АТК, +2 💎`);
+    toast(`🎉 Новый уровень: ${state.level}!`);
+  }
+
+  addChatLine(`⚔️ Побеждён <b>Мёртвый селянин ${state.zoneLevel} ур.</b>: +${goldGain} 🪙, +${xpGain} XP`);
+  updateHUD();
+  saveState();
+}
+
+function castSkill(idx) {
+  const now = Date.now();
+  if (state.skillsCd[idx] && state.skillsCd[idx] > now) {
+    toast('Навык перезаряжается');
+    return;
+  }
+  if (state.mp < 10) { toast('Мало маны'); return; }
+  state.mp -= 10;
+  state.skillsCd[idx] = now + 6000;
+  if (state.mode === 'hub') switchMode('wild');
+
+  const alive = wildMobs.filter(m => m.alive).slice(0, 3);
+  if (alive.length === 0) return;
+  const dmg = Math.floor(state.atk * 1.8) + idx * 5;
+  alive.forEach(m => {
+    m.hp -= dmg;
+    const sp = projectPoint(m.x, 1.8, m.z, [0, 10.2, 10.8], [0, 0.8, -0.3], worldCanvas.width, worldCanvas.height);
+    showFloatDmg(`✨-${dmg}`, sp.x, sp.y, '#00e5ff');
+    if (m.hp <= 0) {
+      m.alive = false;
+      m.respawnAt = Date.now() + 4200;
+      onMobKilled();
+    }
+  });
+  toast(`✨ Навык #${idx + 1}: ${dmg} урона!`);
+  updateHUD();
+}
+
+function usePotion() {
+  if (state.potions <= 0) { toast('Зелья закончились'); return; }
+  state.potions -= 1;
+  const heal = Math.floor(state.maxHp * 0.45);
+  state.hp = Math.min(state.maxHp, state.hp + heal);
+  toast(`🧪 +${heal} HP`);
+  renderSkillBars();
+  updateHUD();
+}
+
+function showFloatDmg(txt, x, y, color) {
+  const el = document.createElement('div');
+  el.className = 'dmg-float';
+  el.textContent = txt;
+  el.style.left = (x + (Math.random() * 20 - 10)) + 'px';
+  el.style.top = (y - 8) + 'px';
+  el.style.color = color;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 760);
+}
+
+// ================== MODALS ==================
+function closeModals() {
+  document.getElementById('modal-hero').classList.remove('open');
+  document.getElementById('modal-generic').classList.remove('open');
+}
+window.closeModals = closeModals;
+
+function openHeroModal(tab = 'hero') {
+  document.getElementById('modal-hero').classList.add('open');
+  switchHeroModalTab(tab);
+  updateHUD();
+  renderEquipSlots6();
+  renderBag();
+}
+
+function switchHeroModalTab(tab) {
+  document.querySelectorAll('.hm-tab').forEach(b => b.classList.toggle('active', b.dataset.hm === tab));
+  ['hero','bag','craft','skills','relics','rank'].forEach(t => {
+    const el = document.getElementById('hm-pane-' + t);
+    if (el) el.style.display = (t === tab) ? 'block' : 'none';
+  });
+  if (tab === 'craft') openWorkshopContent();
+  if (tab === 'skills') openSkillsContent();
+  if (tab === 'relics') openRelicsContent();
+  if (tab === 'rank') openRankContent();
+}
+
+function openWorkshopContent() {
+  document.getElementById('workshop-body').innerHTML = `
+    <div class="g-card">
+      <h4>⚒️ Кузница заточки</h4>
+      <p>Улучшайте 6 слотов экипировки. Каждое улучшение меняет 3D-модель героя.</p>
+      <button class="btn gold" onclick="for(const s of ['weapon','helmet','armor','gloves','pants','boots']) upgradeSlot(s);">Улучшить всё (+1)</button>
+    </div>
+    <div class="g-card">
+      <h4>🧪 Алхимия</h4>
+      <p>Создать 5 зелий лечения за 100 золота.</p>
+      <button class="btn" onclick="if(state.gold>=100){state.gold-=100;state.potions+=5;renderSkillBars();updateHUD();saveState();toast('+5 зелий!');}">Сварить 5 зелий</button>
+    </div>
+  `;
+}
+
+function openSkillsContent() {
+  document.getElementById('modal-skills-body').innerHTML = SKILL_ICS_1.map((ic, i) => `
+    <div class="g-card">
+      <h4>${ic} Навык #${i + 1}</h4>
+      <p>Урон: ×${(1.8 + i * 0.15).toFixed(1)} от атаки · Мана: 10 · КД: 6с</p>
+      <button class="btn" onclick="castSkill(${i});closeModals();">Применить</button>
+    </div>
+  `).join('');
+}
+
+function openRelicsContent() {
+  document.getElementById('relics-body').innerHTML = `
+    <div class="g-card">
+      <h4>🔮 Арканная мощь</h4>
+      <p>+10% к урону навыков. Требуется 10 ур.</p>
+      <button class="btn gold" onclick="toast('Реликвия активирована!');closeModals();">Активировать</button>
+    </div>
+    <div class="g-card">
+      <h4>💠 Ледяная застава</h4>
+      <p>+15% к защите в Лесу.</p>
+      <button class="btn" onclick="state.def+=10;updateHUD();saveState();toast('+10 защиты!');">Усилить</button>
+    </div>
+  `;
+}
+
+function openRankContent() {
+  document.getElementById('rank-body').innerHTML = `
+    <div class="g-card">
+      <h4>🏅 Ранг: Новичок (Ур. ${state.level})</h4>
+      <p>Убито врагов: ${state.kills}. Боевая мощь: ${state.power}.</p>
+      <button class="btn gold" onclick="state.diamonds+=5;updateHUD();saveState();toast('Награда ранга: +5 💎!');">Забрать награду</button>
+    </div>
+  `;
+}
+
+function openGenericModal(title, html) {
+  document.getElementById('generic-title').textContent = title;
+  document.getElementById('generic-body').innerHTML = html;
+  document.getElementById('modal-generic').classList.add('open');
+}
+
+function openPetModal() {
+  openGenericModal('ПИТОМЕЦ', `
+    <div class="g-card">
+      <h4>🦅 Малый дракон (Активен)</h4>
+      <p>Ур. 1 · Даёт +5% к золоту. Летает рядом с героем в 3D-мире.</p>
+      <button class="btn gold" onclick="state.gold+=50;updateHUD();saveState();toast('Питомец приручён: +50 🪙');closeModals();">Покормить (+50 🪙)</button>
+    </div>
+    <div class="g-card">
+      <h4>🐺 Волчонок</h4>
+      <p>Ур. 1 · Даёт +3 к атаке.</p>
+      <button class="btn" onclick="state.atk+=3;state.power+=20;updateHUD();saveState();toast('Выбран Волчонок (+3 АТК)');closeModals();">Выбрать</button>
+    </div>
+  `);
+}
+
+function openMountModal() {
+  openGenericModal('МАУНТ', `
+    <div class="g-card">
+      <h4>🐎 Верховый конь</h4>
+      <p>Скорость +40%. Открывается со 2 уровня.</p>
+      <button class="btn gold" onclick="toast('Маунт оседлан!');closeModals();">Оседлать</button>
+    </div>
+  `);
+}
+
+function openShopModal() {
+  openGenericModal('МАГАЗИН WARLANDS', `
+    <div class="g-card">
+      <h4>🪙 Мешок золота (+500 🪙)</h4>
+      <p>Стартовый набор для заточки экипировки.</p>
+      <button class="btn gold" onclick="state.gold+=500;updateHUD();saveState();toast('+500 🪙');">Купить (демо)</button>
+    </div>
+    <div class="g-card">
+      <h4>💎 +20 Алмазов</h4>
+      <p>Для заточки выше +5 и расширения сумки.</p>
+      <button class="btn" onclick="state.diamonds+=20;updateHUD();saveState();toast('+20 💎');">Купить (50 ⭐)</button>
+    </div>
+    <div class="g-card">
+      <h4>🧪 Набор зелий (x10)</h4>
+      <p>Восстановление HP в бою.</p>
+      <button class="btn" onclick="state.potions+=10;renderSkillBars();updateHUD();saveState();toast('+10 зелий');">Получить</button>
+    </div>
+  `);
+}
+
+function openEventsModal() {
+  openGenericModal('СОБЫТИЯ · СЕЗОН 1', `
+    <div class="g-card">
+      <h4>🎁 Ежедневный трофей</h4>
+      <p>Сундук «Ледяная застава»: +100 🪙, +1 💎.</p>
+      <button class="btn gold" onclick="state.gold+=100;state.diamonds+=1;updateHUD();saveState();toast('Сундук открыт!');">Открыть</button>
+    </div>
+    <div class="g-card">
+      <h4>👹 Ледяной предел</h4>
+      <p>Перейти в лес и сразиться с мобами ${state.zoneLevel} ур.</p>
+      <button class="btn" onclick="switchMode('wild');closeModals();">В бой!</button>
+    </div>
+  `);
+}
+
+function openMenuModal() {
+  openGenericModal('МЕНЮ', `
+    <div class="g-card">
+      <h4>🌲 Столица / Лес</h4>
+      <p>Переключить локацию.</p>
+      <button class="btn" onclick="switchMode();closeModals();">Сменить локацию</button>
+    </div>
+    <div class="g-card">
+      <h4>⚔️ Авто-бой (AFK)</h4>
+      <p>Автоматически бить мобов.</p>
+      <button class="btn gold" onclick="state.autoBattle=!state.autoBattle;updateHUD();saveState();closeModals();toast(state.autoBattle?'Авто-бой ВКЛ':'Авто-бой ВЫКЛ');">Переключить</button>
+    </div>
+    <div class="g-card">
+      <h4>🔄 Сброс на 1 уровень</h4>
+      <p>Начать заново с 1 уровня.</p>
+      <button class="btn" onclick="localStorage.removeItem('${SAVE_KEY}');location.reload();">Сбросить</button>
+    </div>
+  `);
+}
+
+// ================== CHAT & MINIMAP ==================
 function addChatLine(html) {
   const body = document.getElementById('chat-body');
   const div = document.createElement('div');
@@ -1609,37 +1680,125 @@ function addChatLine(html) {
   body.scrollTop = body.scrollHeight;
 }
 
-// ================== EVENTS WIRING ==================
-document.getElementById('btn-hero').onclick = openHeroModal;
+function drawMinimap() {
+  const canvas = document.getElementById('minimap-canvas');
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = state.mode === 'hub' ? 'rgba(35,45,52,0.9)' : 'rgba(30,64,50,0.9)';
+  ctx.fillRect(0, 0, w, h);
+
+  // Player dot
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(w / 2, h / 2, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (state.mode === 'hub') {
+    ctx.strokeStyle = '#c8a24a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(w / 2, h / 2, 16, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd966';
+    ctx.beginPath(); ctx.arc(w / 2 - 10, h / 2 - 8, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(w / 2 - 5, h / 2 - 10, 2, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = '#ff4444';
+    wildMobs.forEach(m => {
+      if (!m.alive) return;
+      const dx = w / 2 + m.x * 6;
+      const dy = h / 2 + m.z * 6;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+}
+
+// ================== EVENT WIRING ==================
+document.getElementById('btn-hero').onclick = () => openHeroModal('hero');
+document.getElementById('btn-open-hero-plate').onclick = () => openHeroModal('hero');
 document.getElementById('btn-pet').onclick = openPetModal;
 document.getElementById('btn-mount').onclick = openMountModal;
-document.getElementById('btn-skills').onclick = openSkillsModal;
+document.getElementById('btn-skills').onclick = () => openHeroModal('skills');
 document.getElementById('btn-shop').onclick = openShopModal;
 document.getElementById('btn-events').onclick = openEventsModal;
 document.getElementById('btn-menu').onclick = openMenuModal;
-document.getElementById('logo-banner') && (document.getElementById('logo-banner').onclick = () => openShopModal());
 
-document.getElementById('btn-switch-mode').onclick = () => switchMode();
-document.getElementById('btn-enter-zone').onclick = () => switchMode();
+document.getElementById('btn-mode-toggle').onclick = () => switchMode();
+document.getElementById('btn-wild').onclick = () => switchMode();
+document.getElementById('btn-potion').onclick = usePotion;
+document.getElementById('btn-quests').onclick = () => {
+  toast('Задания: Прохор и Ратибор ждут в Лесу!');
+  switchMode('wild');
+};
+
 document.getElementById('btn-attack').onclick = doAttack;
 document.getElementById('btn-afk').onclick = () => {
   state.autoBattle = !state.autoBattle;
   updateHUD();
   toast(state.autoBattle ? '🎯 Авто-бой включён' : 'Авто-бой выключен');
 };
-document.getElementById('btn-heal-quick').onclick = usePotion;
-document.getElementById('btn-quest-click').onclick = () => {
-  toast('Поручения: Прохор и Ратибор ждут в Лесу!');
-  switchMode('wild');
+
+document.getElementById('btn-upgrade-all').onclick = () => {
+  if (state.gold < 150) { toast('Нужно 150 🪙'); return; }
+  state.gold -= 150;
+  for (const s of ['weapon','helmet','armor','gloves','pants','boots']) {
+    if (state.refine[s] < 10) state.refine[s] += 1;
+  }
+  state.atk += 12; state.def += 6; state.maxHp += 20; state.power += 90; state.rurPower += 60;
+  state.hp = state.maxHp;
+  toast('⚡ Все слоты улучшены!');
+  renderEquipSlots6(); updateHUD(); saveState();
 };
 
-document.querySelectorAll('.quest-item').forEach(el => {
-  el.onclick = () => {
-    const q = el.dataset.quest;
-    if (q === 'prohor') state.questProhor = true;
-    if (q === 'ratibor') state.questRatibor = true;
-    toast(`Задание принято: Поговорить с ${q === 'prohor' ? 'Прохором' : 'Ратибором'}`);
+document.querySelectorAll('.hm-tab').forEach(btn => {
+  btn.onclick = () => switchHeroModalTab(btn.dataset.hm);
+});
+document.querySelectorAll('.bag-filter').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.bag-filter').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentBagFilter = btn.dataset.bf;
+    renderBag();
+  };
+});
+
+document.getElementById('btn-sell-bag').onclick = () => {
+  if (state.bagItems.length <= 4) { toast('Нет лишних предметов'); return; }
+  state.bagItems = state.bagItems.slice(0, 4);
+  state.gold += 150;
+  renderBag(); updateHUD(); saveState();
+  toast('Продано лишнее: +150 🪙');
+};
+document.getElementById('btn-burn-bag').onclick = () => toast('Материалы переплавлены');
+document.getElementById('btn-add-cells').onclick = () => {
+  if (state.diamonds >= 5) {
+    state.diamonds -= 5;
+    state.bagCells = Math.min(state.maxBagCells, state.bagCells + 20);
+    renderBag(); updateHUD(); saveState();
+    toast(`+20 ячеек!`);
+  } else {
+    toast('Нужно 5 💎');
+  }
+};
+
+document.querySelectorAll('.q-row').forEach(row => {
+  row.onclick = () => {
+    const q = row.dataset.q;
+    if (q === 'prohor') {
+      state.questProhor = true;
+      document.getElementById('q-prohor-txt').textContent = '✓ Прохор (выполнено)';
+      state.gold += 80;
+    } else {
+      state.questRatibor = true;
+      document.getElementById('q-ratibor-txt').textContent = '✓ Ратибор (выполнено)';
+      state.gold += 80;
+    }
+    toast('Поручение принято/выполнено: +80 🪙');
     switchMode('wild');
+    updateHUD(); saveState();
   };
 });
 
@@ -1654,85 +1813,67 @@ document.getElementById('chat-input').addEventListener('keydown', e => {
   if (e.key === 'Enter') document.getElementById('chat-send').click();
 });
 
-// Hero modal sidebar & bag interactions
-document.querySelectorAll('.hero-side-btn').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('.hero-side-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    toast(`Раздел: ${btn.dataset.heroTab}`);
-  };
-});
-document.querySelectorAll('.bag-tab').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('.bag-tab').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    renderBag();
-  };
-});
-document.querySelectorAll('.equip-slot-box').forEach(box => {
-  box.onclick = () => {
-    const slot = box.dataset.slot;
-    if (state.diamonds >= 5 && state.refine[slot] < 10) {
-      state.refine[slot] += 1;
-      document.getElementById('eq-plus-' + slot).textContent = '+' + state.refine[slot];
-      state.atk += 150;
-      state.combatPower += 1500;
-      updateHUD();
-      saveState();
-      toast(`Заточка ${slot} → +${state.refine[slot]}!`);
-    } else {
-      toast('Максимальная заточка +10');
-    }
-  };
-});
-document.getElementById('btn-sell-bag').onclick = () => {
-  state.gold += 250000;
-  updateHUD(); saveState();
-  toast('Продано лишних предметов: +250K 🪙');
-};
-document.getElementById('btn-burn-bag').onclick = () => toast('Материалы переплавлены в пыль');
-document.getElementById('btn-add-cells').onclick = () => {
-  if (state.diamonds >= 5) {
-    state.diamonds -= 5;
-    state.bagCells = Math.min(state.maxBagCells, state.bagCells + 20);
-    renderBag(); updateHUD(); saveState();
-    toast(`+20 ячеек! Теперь ${state.bagCells}/${state.maxBagCells}`);
-  } else {
-    toast('Нужно 5 алмазов');
-  }
-};
-
-// Hotkeys (Пробел = атака)
+// Global keyboard space
 window.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); doAttack(); }
 });
 
-// ================== GAME LOOP ==================
-let lastAuto = Date.now();
-let lastHud = 0;
-setInterval(() => {
-  const now = Date.now();
-  // Mana/HP regen
-  state.hp = Math.min(state.maxHp, state.hp + 40);
-  state.mp = Math.min(state.maxMp, state.mp + 25);
+// Click on world canvas = attack nearest mob when in wild
+worldCanvas.addEventListener('pointerdown', () => {
+  if (state.mode === 'wild') doAttack();
+});
 
+// ================== MAIN LOOP ==================
+let lastAuto = 0;
+let lastHud = 0;
+
+function gameLoop() {
+  const now = Date.now();
+
+  // Respawn mobs
+  wildMobs.forEach(m => {
+    if (!m.alive && now >= m.respawnAt) {
+      m.alive = true;
+      m.hp = m.maxHp;
+    }
+  });
+
+  // Regen
+  state.hp = Math.min(state.maxHp, state.hp + 2);
+  state.mp = Math.min(state.maxMp, state.mp + 1);
+
+  // Auto battle
   if (state.autoBattle && state.mode === 'wild' && now - lastAuto >= 750) {
     lastAuto = now;
     doAttack();
   }
+
+  // Draw world 3D
+  drawWorld3D();
+
+  // Draw hero 3D preview if modal open
+  if (document.getElementById('modal-hero').classList.contains('open')) {
+    drawHeroPreview3D();
+  }
+
   drawMinimap();
-  if (now - lastHud >= 200) {
+
+  if (now - lastHud >= 250) {
     lastHud = now;
     updateHUD();
-    if (document.getElementById('modal-hero').classList.contains('open')) {
-      copyHeroToPreview();
-    }
   }
-}, 120);
+  requestAnimationFrame(gameLoop);
+}
 
 // ================== INIT ==================
 loadState();
-initThree();
+resizeWorld();
+window.addEventListener('resize', resizeWorld);
+initWildMobs();
+initHeroPreview();
 renderSkillBars();
+renderEquipSlots6();
+renderBag();
 updateHUD();
-drawMinimap();
+
+requestAnimationFrame(gameLoop);
